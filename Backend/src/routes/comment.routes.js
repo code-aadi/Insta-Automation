@@ -4,6 +4,8 @@ import {
   listCommentRules, createCommentRule, updateCommentRule, deleteCommentRule,
   restoreCommentRule, reorderCommentRules, bulkCommentRules,
   listCommentMedia, syncCommentMedia, listCommentActivity,
+  getCommentSummary,
+  getCommentEvents,
 } from "../controllers/comment.controller.js";
 
 const router = express.Router();
@@ -21,5 +23,7 @@ router.get("/media", listCommentMedia);
 router.post("/media/sync", syncCommentMedia);
 
 router.get("/activity", listCommentActivity);
+router.get("/summary", getCommentSummary);
+router.get("/events",  getCommentEvents);
 
 export default router;

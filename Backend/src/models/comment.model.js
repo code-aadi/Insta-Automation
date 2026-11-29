@@ -80,7 +80,7 @@ const commentEventSchema = new mongoose.Schema(
     text: { type: String, default: "" },
     stage: {
       type: String,
-      enum: ["matched", "private_replied", "awaiting_follow", "delivered", "denied", "failed"],
+      enum: ["matched", "private_replied", "awaiting_follow", "delivered", "denied", "failed", "expired"],
       default: "matched",
     },
     denyCount: { type: Number, default: 0 },
@@ -89,6 +89,7 @@ const commentEventSchema = new mongoose.Schema(
     deliveredAt: Date,
         publicReplyAt: Date,
     publicReplyText: { type: String, default: "" },
+        lastGateAt: { type: Date, default: null },
     timestamp: { type: Date, default: Date.now },
   },
   { timestamps: true }

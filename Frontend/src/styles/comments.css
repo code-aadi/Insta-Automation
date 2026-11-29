@@ -311,6 +311,101 @@
 .gate-auto-note strong { font-size: 12.5px; color: var(--text-primary); }
 .gate-auto-note span { font-size: 11.5px; line-height: 1.5; color: var(--text-secondary); }
 
+/* ===== Drill-down header ===== */
+.drill-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+  padding: 14px 18px;
+  background: var(--comment-accent-soft);
+  border: 1px solid var(--comment-accent);
+  border-radius: 12px;
+}
+
+.drill-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--comment-accent);
+}
+
+.drill-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.drill-search {
+  min-width: 240px;
+}
+
+/* ===== Select ko input-jaisa look ===== */
+.drill-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 8px 34px 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+  color: #111827;
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.drill-select:hover {
+  border-color: var(--comment-accent);
+}
+
+.drill-select:focus {
+  outline: none;
+  border-color: var(--comment-accent);
+  box-shadow: 0 0 0 3px var(--comment-accent-soft);
+}
+
+/* ===== Pagination ===== */
+.drill-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 12px;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+/* ===== Dark theme overrides ===== */
+[data-theme="dark"] .drill-header {
+  background: var(--comment-accent-soft);
+  border-color: var(--comment-accent);
+}
+
+[data-theme="dark"] .drill-title {
+  color: var(--comment-accent);
+}
+
+[data-theme="dark"] .drill-select {
+  background-color: #1f2937;
+  color: #e5e7eb;
+  border-color: #374151;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"] .drill-select:hover {
+  border-color: var(--comment-accent);
+}
+
+[data-theme="dark"] .drill-pagination {
+  color: #9ca3af;
+}
+
+
 @media (max-width: 1024px) {
   .cr-toolbar { grid-template-columns: 1fr auto; }
   .cr-sort { grid-column: 1 / -1; }

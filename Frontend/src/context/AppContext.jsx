@@ -263,7 +263,8 @@ const fetchProviderModels = async (payload) => {
   // ---------- Comment Automation ----------
   const [commentRules, setCommentRules] = useState([]);
   const [commentMedia, setCommentMedia] = useState([]);
-  const [commentActivity, setCommentActivity] = useState({ events: [], total: 0, byStage: {} });
+const [commentSummary, setCommentSummary] = useState({ rules: [], total: 0 });
+const [commentEvents, setCommentEvents] = useState({ events: [], total: 0, page: 1 });
 
   const refreshCommentRules = useCallback(async () => {
     const data = await apiFetch("/api/comments/rules");
@@ -277,11 +278,18 @@ const fetchProviderModels = async (payload) => {
     return data.media || [];
   }, []);
 
-  const refreshCommentActivity = useCallback(async (stage = "all") => {
-    const data = await apiFetch(`/api/comments/activity?stage=${stage}&limit=150`);
-    setCommentActivity(data);
-    return data;
-  }, []);
+ const refreshCommentSummary = useCallback(async () => {
+  const data = await apiFetch("/api/comments/summary");
+  setCommentSummary(data);
+  return data;
+}, []);
+
+const refreshCommentEvents = useCallback(async (params = {}) => {
+  const qs = new URLSearchParams(params).toString();
+  const data = await apiFetch(`/api/comments/events?${qs}`);
+  setCommentEvents(data);
+  return data;
+}, []);
 
   const syncCommentMedia = async () => {
     const data = await apiFetch("/api/comments/media/sync", { method: "POST" });
@@ -395,10 +403,12 @@ const reorderAiProviders = async (providerIds) => {
         refreshInstagramToken,
         commentRules,
         commentMedia,
-        commentActivity,
         refreshCommentRules,
         refreshCommentMedia,
-        refreshCommentActivity,
+          commentSummary,      
+      commentEvents,       
+      refreshCommentSummary, 
+      refreshCommentEvents,  
         syncCommentMedia,
         createCommentRule,
         updateCommentRule,

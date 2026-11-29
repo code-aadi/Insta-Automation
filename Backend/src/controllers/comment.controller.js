@@ -258,3 +258,59 @@ export const listCommentActivity = async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch activity" });
   }
 };
+
+
+
+
+// ✅ Rule-level summary (chhota, fast, cacheable)
+export async function getCommentSummary(req, res) {
+  const botIgId = req.botIgId; // tumhara auth middleware se aayega
+
+  const rows = await CommentEvent.aggregate([
+    { $match: { botIgId } },
+    { $group: {
+        _id: "$ruleId",
+        ruleName: { $first: "$ruleName" },
+        matched:   { $sum: 1 },
+        replied:   { $sum: { $cond: ["$privateReplyAt", 1, 0] } },
+        tapped:    { $sum: { $cond: ["$confirmAt", 1, 0] } },
+        delivered: { $sum: { $cond: ["$deliveredAt", 1, 0] } },
+        awaiting:  { $sum: { $cond: [{ $eq: ["$stage", "awaiting_follow"] }, 1, 0] } },
+    }},
+    { $sort: { matched: -1 } },
+  ]);
+
+  const total = rows.reduce((s, r) => s + r.matched, 0);
+
+  res.json({ rules: rows, total });
+}
+
+// ✅ Paginated events (drill-down ke liye)
+export async function getCommentEvents(req, res) {
+  const botIgId = req.botIgId;
+  const { ruleId, stage, q, page = 1, limit = 25 } = req.query;
+
+  const filter = { botIgId };
+  if (ruleId) filter.ruleId = ruleId;
+  if (stage && stage !== "all") filter.stage = stage;
+  if (q) {
+    filter.$or = [
+      { fromUsername: { $regex: q, $options: "i" } },
+      { text: { $regex: q, $options: "i" } },
+      { ruleName: { $regex: q, $options: "i" } },
+    ];
+  }
+
+  const skip = (Number(page) - 1) * Number(limit);
+
+  const [events, total] = await Promise.all([
+    CommentEvent.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(Number(limit))
+      .lean(),
+    CommentEvent.countDocuments(filter),
+  ]);
+
+  res.json({ events, total, page: Number(page), limit: Number(limit) });
+}

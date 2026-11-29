@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { RefreshCw, Search, X, ChevronRight, TrendingUp } from "lucide-react";
 import DashboardLayout from "../components/DashboardLayout.jsx";
 import { useApp } from "../context/AppContext.jsx";
 
@@ -25,43 +25,45 @@ function clock(v) {
 }
 
 export default function CommentActivityPage() {
-  const { commentActivity, refreshCommentActivity, commentMedia, showToast } = useApp();
-  const [stage, setStage] = useState("all");
-  const [query, setQuery] = useState("");
+  const { commentSummary, commentEvents, refreshCommentSummary, refreshCommentEvents, showToast } = useApp();
   const [loading, setLoading] = useState(true);
+  const [drillRule, setDrillRule] = useState(null); // null = table view, ruleId = drill-down
+  const [drillStage, setDrillStage] = useState("all");
+  const [drillQuery, setDrillQuery] = useState("");
+  const [drillPage, setDrillPage] = useState(1);
   const [drawer, setDrawer] = useState(null);
 
-  const load = async (s = stage, silent = false) => {
-    if (!silent) setLoading(true);
-    try { await refreshCommentActivity(s); }
-    catch (e) { if (!silent) showToast(e.message, "error"); }
-    finally { if (!silent) setLoading(false); }
-  };
-
-  useEffect(() => { load("all"); }, []);
+  // Load summary on mount
   useEffect(() => {
-    const t = setInterval(() => { if (!document.hidden) load(stage, true); }, 6000);
-    return () => clearInterval(t);
-  }, [stage]);
+    (async () => {
+      try { await refreshCommentSummary(); }
+      catch (e) { showToast(e.message, "error"); }
+      finally { setLoading(false); }
+    })();
+  }, []);
 
-  const mediaById = useMemo(
-    () => Object.fromEntries((commentMedia || []).map((m) => [m.mediaId, m])),
-    [commentMedia]
-  );
+  // Load drill-down events jab rule select ho
+  useEffect(() => {
+    if (!drillRule) return;
+    (async () => {
+      try {
+        await refreshCommentEvents({
+          ruleId: drillRule,
+          stage: drillStage,
+          q: drillQuery,
+          page: drillPage,
+          limit: 25,
+        });
+      } catch (e) { showToast(e.message, "error"); }
+    })();
+  }, [drillRule, drillStage, drillQuery, drillPage]);
 
-  const events = commentActivity.events || [];
-  const byStage = commentActivity.byStage || {};
+  const rules = commentSummary?.rules || [];
+  const total = commentSummary?.total || 0;
+  const events = commentEvents.events || [];
+  const eventsTotal = commentEvents.total || 0;
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return events;
-    return events.filter((e) =>
-      e.fromUsername?.toLowerCase().includes(q) ||
-      e.text?.toLowerCase().includes(q) ||
-      e.ruleName?.toLowerCase().includes(q)
-    );
-  }, [events, query]);
-
+  // Timeline drawer ke liye
   const timeline = (e) => [
     { l: "Comment received", at: e.timestamp, done: true },
     { l: "Private reply sent", at: e.privateReplyAt, done: !!e.privateReplyAt },
@@ -74,87 +76,167 @@ export default function CommentActivityPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Comment Funnel Activity</h1>
-          <p className="page-subtitle">Every comment, private reply and follow check — live from your database.</p>
+          <p className="page-subtitle">
+            {drillRule ? `Drilling into rule performance` : "Rule-level performance — click any rule to see individual events."}
+          </p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => load(stage)}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => refreshCommentSummary()}>
           <RefreshCw size={14} /><span>Refresh</span>
         </button>
       </div>
 
+      {/* Top KPIs */}
       <section className="kpi-grid">
-        {[
-          { k: "all", label: "Total Comments", v: commentActivity.total || 0, tone: "comment" },
-          { k: "private_replied", label: "Private Replies", v: byStage.private_replied || 0, tone: "warn" },
-          { k: "awaiting_follow", label: "Awaiting Follow", v: byStage.awaiting_follow || 0, tone: "info" },
-          { k: "delivered", label: "Links Delivered", v: byStage.delivered || 0, tone: "ok" },
-        ].map((c) => (
-          <button key={c.k} type="button" className={`kpi-card kpi-card--${c.tone} kpi-card--clickable ${stage === c.k ? "is-active" : ""}`}
-            onClick={() => { setStage(c.k); load(c.k); }}>
-            <span className="kpi-label">{c.label}</span>
-            <div className="kpi-value-row"><span className="kpi-value tabular-num">{c.v}</span></div>
-            <span className="kpi-foot">{stage === c.k ? "Filtering by this stage" : "Click to filter"}</span>
-          </button>
-        ))}
+        <div className="kpi-card kpi-card--comment">
+          <span className="kpi-label">Total Comments</span>
+          <div className="kpi-value-row"><span className="kpi-value tabular-num">{total}</span></div>
+          <span className="kpi-foot">Across all rules</span>
+        </div>
+        <div className="kpi-card kpi-card--ok">
+          <span className="kpi-label">Delivered</span>
+          <div className="kpi-value-row"><span className="kpi-value tabular-num">
+            {rules.reduce((s, r) => s + r.delivered, 0)}
+          </span></div>
+          <span className="kpi-foot">
+            {total > 0 ? Math.round((rules.reduce((s, r) => s + r.delivered, 0) / total) * 100) : 0}% conversion
+          </span>
+        </div>
+        <div className="kpi-card kpi-card--warn">
+          <span className="kpi-label">Awaiting Follow</span>
+          <div className="kpi-value-row"><span className="kpi-value tabular-num">
+            {rules.reduce((s, r) => s + r.awaiting, 0)}
+          </span></div>
+          <span className="kpi-foot">Need follow-up</span>
+        </div>
+        <div className="kpi-card kpi-card--info">
+          <span className="kpi-label">Active Rules</span>
+          <div className="kpi-value-row"><span className="kpi-value tabular-num">{rules.length}</span></div>
+          <span className="kpi-foot">Running automations</span>
+        </div>
       </section>
 
-           <div className="cr-toolbar">
-        <div className="search-box">
-          <Search size={15} className="search-box-icon" />
-          <input type="search" className="input-control search-input" value={query}
-            onChange={(e) => setQuery(e.target.value)} placeholder="Search name, keyword or reply..." />
-        </div>
-        <div className="segmented-tabs">
-          {[
-            { id: "all", label: `All (${commentRules.length})` },
-            { id: "active", label: "Active" },
-            { id: "paused", label: "Paused" },
-          ].map((t) => (
-            <button key={t.id} type="button" className={`segmented-tab ${status === t.id ? "is-active" : ""}`}
-              onClick={() => setStatus(t.id)}>{t.label}</button>
-          ))}
-        </div>
-        <select className="select-control cr-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-          <option value="priority">Sort: Priority</option>
-          <option value="name">Sort: Name</option>
-          <option value="matched">Sort: Most matched</option>
-          <option value="delivered">Sort: Most delivered</option>
-        </select>
+      {/* Drill-down header */}
+      {drillRule && (
+  <div className="drill-header">
+    <button className="btn btn-ghost btn-sm"
+            onClick={() => { setDrillRule(null); setDrillStage("all"); setDrillQuery(""); }}>
+      ← Back to rules
+    </button>
+
+    <h2 className="drill-title">Rule: {rules.find(r => r._id === drillRule)?.ruleName || "Unknown"}</h2>
+
+    <div className="drill-controls">
+      <div className="search-box drill-search">
+        <Search size={15} className="search-box-icon" />
+        <input
+          type="search"
+          className="input-control search-input"
+          placeholder="Search username, text..."
+          value={drillQuery}
+          onChange={(e) => { setDrillQuery(e.target.value); setDrillPage(1); }}
+        />
       </div>
 
+      <select
+        className="input-control drill-select"
+        value={drillStage}
+        onChange={(e) => { setDrillStage(e.target.value); setDrillPage(1); }}
+      >
+        <option value="all">All stages</option>
+        {Object.entries(STAGE_META).map(([k, v]) => (
+          <option key={k} value={k}>{v.label}</option>
+        ))}
+      </select>
+    </div>
+  </div>
+)}
+      {/* Main content */}
       {loading ? (
-        <div className="empty-state"><p className="empty-state-copy">Loading activity…</p></div>
-      ) : visible.length === 0 ? (
-        <div className="empty-state">
-          <h2 className="empty-state-title">No comment activity yet</h2>
-          <p className="empty-state-copy">
-            Once the comments webhook is connected, every trigger and follow check will stream in here.
-            Your funnel rules are ready and waiting.
-          </p>
-        </div>
+        <div className="empty-state"><p>Loading…</p></div>
+      ) : !drillRule ? (
+        // ✅ RULE PERFORMANCE TABLE
+        rules.length === 0 ? (
+          <div className="empty-state">
+            <h2 className="empty-state-title">No rules yet</h2>
+            <p className="empty-state-copy">Create a comment rule to start automating DMs.</p>
+          </div>
+        ) : (
+          <div className="rule-table" style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ borderBottom: "2px solid #e5e7eb", textAlign: "left" }}>
+                  <th style={{ padding: "12px" }}>Rule</th>
+                  <th style={{ padding: "12px" }}>Matched</th>
+                  <th style={{ padding: "12px" }}>DM Sent</th>
+                  <th style={{ padding: "12px" }}>Tapped</th>
+                  <th style={{ padding: "12px" }}>Delivered</th>
+                  <th style={{ padding: "12px" }}>Conv %</th>
+                  <th style={{ padding: "12px" }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rules.map((r) => {
+                  const convPct = r.matched > 0 ? Math.round((r.delivered / r.matched) * 100) : 0;
+                  return (
+                    <tr key={r._id} style={{ borderBottom: "1px solid #f3f4f6", cursor: "pointer" }}
+                        onClick={() => setDrillRule(r._id)}>
+                      <td style={{ padding: "12px", fontWeight: 600 }}>{r.ruleName}</td>
+                      <td style={{ padding: "12px" }}>{r.matched}</td>
+                      <td style={{ padding: "12px" }}>{r.replied}</td>
+                      <td style={{ padding: "12px" }}>{r.tapped}</td>
+                      <td style={{ padding: "12px", color: "#10b981", fontWeight: 600 }}>{r.delivered}</td>
+                      <td style={{ padding: "12px" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <TrendingUp size={14} /> {convPct}%
+                        </span>
+                      </td>
+                      <td style={{ padding: "12px" }}><ChevronRight size={16} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
       ) : (
-        <div className="activity-list">
-          {visible.map((e) => {
-            const meta = STAGE_META[e.stage] || STAGE_META.matched;
-            const m = mediaById[e.mediaId];
-            return (
-              <button key={e._id} type="button" className="activity-row" onClick={() => setDrawer(e)}>
-                {m?.thumbnailUrl
-                  ? <img src={m.thumbnailUrl} alt="" className="activity-thumb" />
-                  : <span className="activity-thumb activity-thumb--empty" />}
-                <div className="activity-main">
-                  <div className="activity-top">
-                    <span className="activity-user">@{e.fromUsername || e.fromId || "viewer"}</span>
-                    <span className={`stage-pill stage-pill--${meta.tone}`}>{meta.label}</span>
-                  </div>
-                  <p className="activity-text">{e.text}</p>
-                  <span className="activity-meta">{e.ruleName || "No rule"} · {clock(e.timestamp)}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        // ✅ DRILL-DOWN: PAGINATED EVENTS
+        events.length === 0 ? (
+          <div className="empty-state">
+            <h2 className="empty-state-title">No events match</h2>
+            <p className="empty-state-copy">Try a different filter or stage.</p>
+          </div>
+        ) : (
+          <div>
+            <div className="activity-list">
+              {events.map((e) => {
+                const meta = STAGE_META[e.stage] || STAGE_META.matched;
+                return (
+                  <button key={e._id} type="button" className="activity-row" onClick={() => setDrawer(e)}>
+                    <div className="activity-main">
+                      <div className="activity-top">
+                        <span className="activity-user">@{e.fromUsername || e.fromId || "viewer"}</span>
+                        <span className={`stage-pill stage-pill--${meta.tone}`}>{meta.label}</span>
+                      </div>
+                      <p className="activity-text">{e.text}</p>
+                      <span className="activity-meta">{clock(e.timestamp)}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {/* Pagination */}
+            <div style={{ display: "flex", justifyContent: "center", gap: "12px", marginTop: "20px" }}>
+              <button className="btn btn-secondary btn-sm" disabled={drillPage === 1}
+                      onClick={() => setDrillPage(p => p - 1)}>Previous</button>
+              <span>Page {drillPage} of {Math.ceil(eventsTotal / 25)}</span>
+              <button className="btn btn-secondary btn-sm" disabled={drillPage >= Math.ceil(eventsTotal / 25)}
+                      onClick={() => setDrillPage(p => p + 1)}>Next</button>
+            </div>
+          </div>
+        )
       )}
 
+      {/* Timeline drawer (same as before) */}
       {drawer && (
         <div className="drawer-scrim" onClick={() => setDrawer(null)}>
           <aside className="drawer-panel" onClick={(ev) => ev.stopPropagation()}>
@@ -163,7 +245,7 @@ export default function CommentActivityPage() {
                 <h2 className="modal-title">@{drawer.fromUsername || drawer.fromId}</h2>
                 <p className="modal-subtitle">{drawer.ruleName || "No rule matched"}</p>
               </div>
-              <button type="button" className="btn btn-ghost btn-icon" onClick={() => setDrawer(null)} aria-label="Close">
+              <button type="button" className="btn btn-ghost btn-icon" onClick={() => setDrawer(null)}>
                 <X size={18} />
               </button>
             </div>

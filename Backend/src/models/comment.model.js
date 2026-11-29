@@ -29,7 +29,18 @@ const commentRuleSchema = new mongoose.Schema(
       text: { type: String, default: "Ye lo tumhara link! 🎉" },
       buttons: { type: [messageButtonSchema], default: [] },
     },
-
+publicReply: {
+      enabled: { type: Boolean, default: true },
+      replies: {
+        type: [String],
+        default: [
+          "Nice one! 🙌 Check your DM.",
+          "Just sent you a DM 📩",
+          "Thanks for commenting! Check your inbox 💬",
+        ],
+      },
+    },
+        publicReplyCursor: { type: Number, default: 0 },
     stats: {
       matched: { type: Number, default: 0 },
       replied: { type: Number, default: 0 },
@@ -76,6 +87,8 @@ const commentEventSchema = new mongoose.Schema(
     privateReplyAt: Date,
     confirmAt: Date,
     deliveredAt: Date,
+        publicReplyAt: Date,
+    publicReplyText: { type: String, default: "" },
     timestamp: { type: Date, default: Date.now },
   },
   { timestamps: true }

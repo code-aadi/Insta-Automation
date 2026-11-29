@@ -5,12 +5,38 @@ import { decrypt } from "../helper/crypto.js";
 import { matchKeywordRule } from "../helper/matchKeywordRule.js";
 import {
   sendPrivateReply,
+  sendCommentReply,
   sendInstagramButtons,
   sendInstagramMessage,
   getInstagramProfile,
 } from "./instagram.service.js";
 
 const ACCESS_PREFIX = "CMT:";
+// ---------- Public reply burst protection ----------
+const PUBLIC_WINDOW_MS = 60 * 1000;
+const PUBLIC_MAX_PER_WINDOW = 20;
+const publicReplyLog = new Map(); // botIgId -> timestamps[]
+
+function allowPublicReply(botIgId) {
+  const now = Date.now();
+  const hits = (publicReplyLog.get(botIgId) || []).filter((t) => now - t < PUBLIC_WINDOW_MS);
+  if (hits.length >= PUBLIC_MAX_PER_WINDOW) {
+    publicReplyLog.set(botIgId, hits);
+    return false;
+  }
+  hits.push(now);
+  publicReplyLog.set(botIgId, hits);
+  return true;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, hits] of publicReplyLog) {
+    const fresh = hits.filter((t) => now - t < PUBLIC_WINDOW_MS);
+    if (fresh.length === 0) publicReplyLog.delete(key);
+    else publicReplyLog.set(key, fresh);
+  }
+}, 5 * 60 * 1000).unref();
 
 function findMatchingRule(rules, text, mediaId) {
   const scoped = rules.filter(
@@ -86,6 +112,35 @@ export async function handleCommentEvent(botIgId, value, timestamp) {
     );
     await CommentRule.updateOne({ _id: rule._id }, { $inc: { "stats.replied": 1 } });
     console.log(`[Comment] Private reply → @${fromUsername || fromId} · ${rule.name}`);
+        // ---- Public comment reply: rotation + throttle ----
+    const pr = rule.publicReply;
+    if (pr?.enabled !== false) {
+      const pool = (pr?.replies || []).map((s) => String(s).trim()).filter(Boolean);
+
+      if (pool.length === 0) {
+        // Kuch likha hi nahi -> public reply skip
+      } else if (!allowPublicReply(botIgId)) {
+        console.warn("[Comment] Public reply throttled (burst protection) — DM still sent");
+      } else {
+        const cursor = Number(rule.publicReplyCursor || 0);
+        const index = cursor % pool.length;
+        const text = pool[index];
+        try {
+          await sendCommentReply(credentials, commentId, text);
+          await CommentRule.updateOne(
+            { _id: rule._id },
+            { $set: { publicReplyCursor: (index + 1) % pool.length } }
+          );
+          await CommentEvent.updateOne(
+            { _id: event._id },
+            { $set: { publicReplyAt: new Date(), publicReplyText: text } }
+          );
+          console.log(`[Comment] Public reply ${index + 1}/${pool.length} → "${text}"`);
+        } catch (error) {
+          console.error("[Comment] public reply failed:", error.message);
+        }
+      }
+    }
   } catch (error) {
     await CommentEvent.updateOne({ _id: event._id }, { $set: { stage: "failed" } });
     console.error("[Comment] private reply failed:", error.message);

@@ -45,6 +45,15 @@ function rulePayload(body, existing = {}) {
       buttons: cleanButtons(body.reward?.buttons),
     };
   }
+    if (body.publicReply !== undefined) {
+    const replies = Array.isArray(body.publicReply?.replies)
+      ? body.publicReply.replies
+          .map((s) => String(s || "").trim().slice(0, 300))
+          .filter(Boolean)
+          .slice(0, 6)
+      : [];
+    p.publicReply = { enabled: body.publicReply?.enabled !== false, replies };
+  }
   return p;
 }
 
@@ -56,6 +65,12 @@ function validateRule(p) {
     return "Add a keyword, or turn on 'Any comment'";
   if (!p.privateReply?.text) return "Private reply text is required";
   if (!p.reward?.text) return "Reward message text is required";
+    if (p.publicReply?.enabled !== false) {
+    const n = (p.publicReply?.replies || []).filter(Boolean).length;
+    if (n === 1) {
+      return "Keep at least 2 public reply variations, or turn public reply off";
+    }
+  }
   return null;
 }
 

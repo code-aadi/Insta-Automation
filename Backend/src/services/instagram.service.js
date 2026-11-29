@@ -123,3 +123,33 @@ export async function sendPrivateReply(credentials, commentId, text, buttons = [
     message: buildButtonPayload(text, buttons),
   });
 }
+// Public reply seedha us comment ke neeche jaata hai
+export async function sendCommentReply(credentials, commentId, message) {
+  const { accessToken } = credentials;
+  const url = `https://graph.instagram.com/${config.apiVersion}/${commentId}/replies`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ message: String(message).slice(0, 1000) }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(`Comment reply: invalid response (HTTP ${response.status})`);
+  }
+
+  if (!response.ok || !data?.id) {
+    const error = new Error(data?.error?.message || "Comment reply failed");
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+}

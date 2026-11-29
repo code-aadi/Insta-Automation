@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowDown, ArrowUp, CheckSquare, Edit3, Gift, Images, MessageSquare,
+  ArrowDown, ArrowUp, CheckSquare, Edit3, Gift, Images, Lock, MessageCircle, MessageSquare,
   Plus, Search, ShieldCheck, Square, Trash2, Undo2, X, Zap,
 } from "lucide-react";
 import DashboardLayout from "../components/DashboardLayout.jsx";
@@ -10,6 +10,7 @@ import { useApp } from "../context/AppContext.jsx";
 
 const STAGES = [
   { id: "private", label: "Private Reply", icon: MessageSquare, hint: "One-shot DM after the comment" },
+  { id: "public", label: "Public Reply", icon: MessageCircle, hint: "Posted under the comment itself" },
   { id: "gate", label: "Follow Gate", icon: ShieldCheck, hint: "Shown when follow check fails" },
   { id: "reward", label: "Reward", icon: Gift, hint: "Delivered once follow is confirmed" },
 ];
@@ -34,6 +35,14 @@ const emptyDraft = (username) => ({
   reward: {
     text: "Ye lo tumhara link! 🎉",
     buttons: [{ type: "web_url", title: "Open Link", url: "", payload: "" }],
+  },
+    publicReply: {
+    enabled: true,
+    replies: [
+      "Nice one! 🙌 Check your DM.",
+      "Just sent you a DM 📩",
+      "Thanks for commenting! Check your inbox 💬",
+    ],
   },
 });
 
@@ -110,6 +119,12 @@ export default function CommentsPage() {
       privateReply: { ...rule.privateReply, buttons: rule.privateReply?.buttons || [] },
       followGate: { ...rule.followGate },
       reward: { ...rule.reward, buttons: rule.reward?.buttons || [] },
+            publicReply: {
+        enabled: rule.publicReply?.enabled !== false,
+        replies: rule.publicReply?.replies?.length
+          ? rule.publicReply.replies
+          : emptyDraft(account?.username).publicReply.replies,
+      },
     });
     setKeywordDraft(""); setStageTab("private"); setError(""); setModalOpen(true);
   };
@@ -139,6 +154,10 @@ export default function CommentsPage() {
       return setError("Add a keyword, or turn on 'Any comment'.");
     if (!draft.privateReply.text.trim()) return setError("Private reply text is required.");
     if (!draft.reward.text.trim()) return setError("Reward message text is required.");
+        if (draft.publicReply.enabled) {
+      const n = draft.publicReply.replies.map((r) => r.trim()).filter(Boolean).length;
+      if (n === 1) return setError("Keep at least 2 public reply variations, or turn public reply off.");
+    }
 
     setError(""); setSaving(true);
     const payload = { ...draft, keywords, name: draft.name.trim() };
@@ -380,6 +399,11 @@ export default function CommentsPage() {
 
                   <span className="stage-strip">
                     <span className="stage-pill stage-pill--warn"><MessageSquare size={11} /> {rule.privateReply?.buttons?.length || 0} btn</span>
+                                        {rule.publicReply?.enabled !== false && (
+                      <span className="stage-pill stage-pill--info">
+                        <MessageCircle size={11} /> {rule.publicReply?.replies?.length || 0} public
+                      </span>
+                    )}
                     <span className="stage-pill stage-pill--comment"><ShieldCheck size={11} /> Follow gate</span>
                     <span className="stage-pill stage-pill--ok"><Gift size={11} /> {rule.reward?.buttons?.length || 0} link</span>
                   </span>
@@ -550,31 +574,116 @@ export default function CommentsPage() {
                         <textarea className="textarea-control" rows={3} value={draft.privateReply.text}
                           onChange={(e) => setDraft({ ...draft, privateReply: { ...draft.privateReply, text: e.target.value } })} />
                       </div>
-                      <ButtonBuilder buttons={draft.privateReply.buttons} max={3} label="Access Buttons"
+                      <ButtonBuilder buttons={draft.privateReply.buttons} max={3} label="Access Buttons" autoPayload
                         onChange={(b) => setDraft({ ...draft, privateReply: { ...draft.privateReply, buttons: b } })} />
                     </>
                   )}
+                  {stageTab === "public" && (
+                    <>
+                                          <div className="notice notice--warn">
+                        Identical replies at volume look like spam to Instagram. Keep at least{" "}
+                        <strong>2 variations</strong> — they rotate in order, so the same line never
+                        goes twice in a row. Public replies are also capped at 20/min; private DMs
+                        are never throttled.
+                      </div>
+                      <div className="toggle-setting-row">
+                        <div>
+                          <div className="field-label">Reply publicly on the comment</div>
+                          <div className="field-hint">
+                            A random line is picked each time so it never looks copy-pasted.
+                          </div>
+                        </div>
+                        <button type="button" role="switch" aria-checked={draft.publicReply.enabled}
+                          className={`switch-btn ${draft.publicReply.enabled ? "is-on" : ""}`}
+                          onClick={() => setDraft({
+                            ...draft,
+                            publicReply: { ...draft.publicReply, enabled: !draft.publicReply.enabled },
+                          })}>
+                          <span className="switch-thumb" />
+                        </button>
+                      </div>
 
-                  {stageTab === "gate" && (
+                      {draft.publicReply.enabled && (
+                        <div className="field-group">
+                          <div className="btn-builder-head">
+                            <span className="field-label">
+                              Reply Variations ({draft.publicReply.replies.length}/6)
+                            </span>
+                            <button type="button" className="btn btn-secondary btn-sm"
+                              disabled={draft.publicReply.replies.length >= 6}
+                              onClick={() => setDraft({
+                                ...draft,
+                                publicReply: { ...draft.publicReply, replies: [...draft.publicReply.replies, ""] },
+                              })}>
+                              <Plus size={14} /><span>Add Variation</span>
+                            </button>
+                          </div>
+
+                          {draft.publicReply.replies.length === 0 && (
+                            <span className="field-hint">No variations — no public reply will be posted.</span>
+                          )}
+
+                          {draft.publicReply.replies.map((line, i) => (
+                            <div key={i} className="reply-row">
+                              <span className="reply-row-num tabular-num">{i + 1}</span>
+                              <input type="text" className="input-control" value={line} maxLength={300}
+                                placeholder="Nice one! Check your DM."
+                                onChange={(e) => setDraft({
+                                  ...draft,
+                                  publicReply: {
+                                    ...draft.publicReply,
+                                    replies: draft.publicReply.replies.map((r, j) => (j === i ? e.target.value : r)),
+                                  },
+                                })} />
+                                                           <button type="button" className="btn btn-ghost btn-icon"
+                                disabled={draft.publicReply.replies.length <= 2}
+                                title={draft.publicReply.replies.length <= 2
+                                  ? "Minimum 2 variations. Turn the toggle off if you don't want public replies."
+                                  : "Remove variation"}
+                                onClick={() => setDraft({
+                                  ...draft,
+                                  publicReply: {
+                                    ...draft.publicReply,
+                                    replies: draft.publicReply.replies.filter((_, j) => j !== i),
+                                  },
+                                })} aria-label="Remove variation">
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          ))}
+                                                  <span className="field-hint">
+                            Rotates 1 → 2 → 3 → 1… Sent only after the private DM succeeds, so
+                            "check your DM" is always true.
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                                    {stageTab === "gate" && (
                     <>
                       <div className="field-group">
                         <label className="field-label">Follow Gate Text</label>
                         <textarea className="textarea-control" rows={3} value={draft.followGate.text}
                           onChange={(e) => setDraft({ ...draft, followGate: { ...draft.followGate, text: e.target.value } })} />
                       </div>
+
                       <div className="field-group">
                         <label className="field-label">Your Profile URL (button 1)</label>
                         <input className="input-control" value={draft.followGate.profileUrl}
                           onChange={(e) => setDraft({ ...draft, followGate: { ...draft.followGate, profileUrl: e.target.value } })}
                           placeholder="https://www.instagram.com/yourhandle/" />
                       </div>
-                      <div className="field-group">
-                        <label className="field-label">Confirm Payload (button 2 · “I am following”)</label>
-                        <input className="input-control" value={draft.followGate.confirmPayload}
-                          onChange={(e) => setDraft({ ...draft, followGate: { ...draft.followGate, confirmPayload: e.target.value } })} />
-                        <span className="field-hint">
-                          Tapping this re-checks follow status on the backend. Still not following → this same template again.
-                        </span>
+
+                      <div className="gate-auto-note">
+                        <Lock size={14} />
+                        <div>
+                          <strong>Both buttons are built automatically.</strong>
+                          <span>
+                            Button 1 opens the profile URL above. Button 2 ("I am following") carries a
+                            routing ID that re-checks follow status on the backend — following → reward,
+                            still not following → this template again.
+                          </span>
+                        </div>
                       </div>
                     </>
                   )}
@@ -621,27 +730,49 @@ export default function CommentsPage() {
                 <div className="preview-header">
                   Instagram Preview · {STAGES.find((s) => s.id === stageTab)?.label}
                 </div>
-                <div className="preview-body">
+                               <div className="preview-body">
                   <div className="ig-comment-card">
                     <span className="ig-comment-user">@viewer</span>
                     <span className="ig-comment-text">
                       {draft.matchAll ? "nice reel!" : draft.keywords[0] || "link"}
                     </span>
                   </div>
-                  <div className="preview-arrow">↓ private DM</div>
-                  <div className="preview-dm-card">
-                    <div className="preview-dm-card-title">{previewStage.text || "…"}</div>
-                    {(previewStage.buttons || []).filter((b) => b.title).map((b, i) => (
-                      <div key={i} className={`preview-dm-card-btn ${b.type === "postback" ? "is-postback" : ""}`}>
-                        {b.title}
+
+                  {stageTab === "public" ? (
+                    <>
+                      <div className="preview-arrow">↓ public reply</div>
+                      <div className="ig-comment-card ig-comment-card--bot">
+                        <span className="ig-comment-user">@{account?.username || "you"} · author</span>
+                        <span className="ig-comment-text">
+                          {draft.publicReply.enabled
+                            ? draft.publicReply.replies.find((r) => r.trim()) || "Add a variation…"
+                            : "Public reply is off"}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                  {stageTab === "gate" && (
-                    <div className="preview-branch">
-                      <span className="preview-branch-line preview-branch-line--ok">following → Reward</span>
-                      <span className="preview-branch-line preview-branch-line--no">not following → this again</span>
-                    </div>
+                      <span className="field-hint" style={{ textAlign: "center" }}>
+                        {draft.publicReply.enabled
+                          ? `${draft.publicReply.replies.filter((r) => r.trim()).length} variations · random each time`
+                          : "Only the private DM will be sent"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="preview-arrow">↓ private DM</div>
+                      <div className="preview-dm-card">
+                        <div className="preview-dm-card-title">{previewStage.text || "…"}</div>
+                        {(previewStage.buttons || []).filter((b) => b.title).map((b, i) => (
+                          <div key={i} className={`preview-dm-card-btn ${b.type === "postback" ? "is-postback" : ""}`}>
+                            {b.title}
+                          </div>
+                        ))}
+                      </div>
+                      {stageTab === "gate" && (
+                        <div className="preview-branch">
+                          <span className="preview-branch-line preview-branch-line--ok">following → Reward</span>
+                          <span className="preview-branch-line preview-branch-line--no">not following → this again</span>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </aside>

@@ -1,6 +1,13 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Lock, Plus, Trash2 } from "lucide-react";
 
-export default function ButtonBuilder({ buttons = [], onChange, max = 3, label = "Buttons", locked = false }) {
+export default function ButtonBuilder({
+  buttons = [],
+  onChange,
+  max = 3,
+  label = "Buttons",
+  locked = false,
+  autoPayload = false,
+}) {
   const update = (idx, patch) => onChange(buttons.map((b, i) => (i === idx ? { ...b, ...patch } : b)));
   const add = () => onChange([...buttons, { type: "web_url", title: "", url: "", payload: "" }]);
   const remove = (idx) => onChange(buttons.filter((_, i) => i !== idx));
@@ -34,13 +41,26 @@ export default function ButtonBuilder({ buttons = [], onChange, max = 3, label =
               </button>
             )}
           </div>
+
           {b.type === "web_url" ? (
             <input type="url" className="input-control" value={b.url || ""} placeholder="https://..."
               onChange={(e) => update(idx, { url: e.target.value })} />
+          ) : autoPayload ? (
+            <div className="auto-payload-note">
+              <Lock size={12} />
+              <span>Routing ID is attached automatically — this tap re-checks follow status.</span>
+            </div>
           ) : (
-            <input type="text" className="input-control" value={b.payload || ""} placeholder="Payload sent back to bot"
-              onChange={(e) => update(idx, { payload: e.target.value })} />
+            <>
+              <input type="text" className="input-control" value={b.payload || ""}
+                placeholder="Text sent back to your bot, e.g. price"
+                onChange={(e) => update(idx, { payload: e.target.value })} />
+              <span className="field-hint">
+                Tapping sends this text to your bot — it runs through your DM keyword rules.
+              </span>
+            </>
           )}
+
           <span className="field-hint">{b.title.length}/20 characters</span>
         </div>
       ))}

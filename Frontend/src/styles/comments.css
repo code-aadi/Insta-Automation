@@ -264,12 +264,60 @@
 .cr-funnel::-webkit-scrollbar-thumb, .cr-toolbar::-webkit-scrollbar-thumb { background: var(--comment-accent); border-radius: 999px; border: 2px solid var(--bg-subtle); }
 .cr-funnel::-webkit-scrollbar-thumb:hover, .cr-toolbar::-webkit-scrollbar-thumb:hover { background: var(--comment-accent-hover); }
 
+
+.stage-tabs { grid-template-columns: repeat(4, 1fr); }
+.stage-tab { font-size: 11.5px; padding: 8px 4px; }
+.stage-tab--public.is-active {
+  border-color: var(--stage-info);
+  color: var(--stage-info);
+  background: rgba(37, 99, 235, .1);
+}
+
+.reply-row { display: flex; align-items: center; gap: 8px; }
+.reply-row-num {
+  flex-shrink: 0; width: 20px; text-align: center;
+  font-size: 11px; font-weight: 700; color: var(--comment-accent);
+}
+
+.ig-comment-card--bot {
+  border-color: var(--comment-accent);
+  background: var(--comment-accent-soft);
+  margin-left: 16px;
+}
+.auto-payload-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.auto-payload-note svg { flex-shrink: 0; color: var(--comment-accent); }
+
+.gate-auto-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--comment-accent-soft);
+  border: 1px solid var(--comment-accent);
+}
+.gate-auto-note svg { flex-shrink: 0; margin-top: 2px; color: var(--comment-accent); }
+.gate-auto-note div { display: flex; flex-direction: column; gap: 3px; }
+.gate-auto-note strong { font-size: 12.5px; color: var(--text-primary); }
+.gate-auto-note span { font-size: 11.5px; line-height: 1.5; color: var(--text-secondary); }
+
 @media (max-width: 1024px) {
   .cr-toolbar { grid-template-columns: 1fr auto; }
   .cr-sort { grid-column: 1 / -1; }
 }
 @media (max-width: 768px) {
   .cr-toolbar { grid-template-columns: 1fr; }
+  .stage-tabs { grid-template-columns: repeat(2, 1fr); }
   .cr-head { flex-wrap: wrap; }
   .cr-controls { margin-left: 0; width: 100%; justify-content: flex-end; }
   .cr-meta, .cr-funnel, .cr-bar { margin-left: 0; padding-left: 12px; }

@@ -15,18 +15,18 @@ const commentRuleSchema = new mongoose.Schema(
 
     // Stage 1 — one-shot private reply (ek comment par sirf ek baar)
     privateReply: {
-      text: { type: String, default: "Access chahiye? Neeche button dabao 👇" },
+      text: { type: String, default: "Hey there! Thanks for comment👇\n\nTap below and I will send you the access in just a moment" },
       buttons: { type: [messageButtonSchema], default: [] },
     },
     // Stage 2 — follow confirm na hone par
     followGate: {
-      text: { type: String, default: "Pehle follow karo, phir link milega ❤️" },
+      text: { type: String, default: "Oh, looks like you haven't followed me yet👀 \nHead over to my profile and tap follow when you get a chance 😊" },
       profileUrl: { type: String, default: "" },
       confirmPayload: { type: String, default: "I_AM_FOLLOWING" },
     },
     // Stage 3 — follow confirmed, reward deliver
     reward: {
-      text: { type: String, default: "Ye lo tumhara link! 🎉" },
+      text: { type: String, default: "Hi there! Appreciate your comment 👍 \nAs promised, here's the link for you ⬇️" },
       buttons: { type: [messageButtonSchema], default: [] },
     },
 publicReply: {

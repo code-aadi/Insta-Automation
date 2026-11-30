@@ -195,8 +195,8 @@ export async function handleCommentPostback(botIgId, userId, payload) {
 
   try {
     await sendInstagramButtons(credentials, userId, rule.followGate.text, [
-      { type: "web_url", title: "Follow Karo ❤️", url: profileUrl },
-      { type: "postback", title: "I am following", payload: `${ACCESS_PREFIX}${rule._id}:follow` },
+      { type: "web_url", title: "Visit Profile", url: profileUrl },
+      { type: "postback", title: "I am following ✅", payload: `${ACCESS_PREFIX}${rule._id}:follow` },
     ]);
     if (eventId) {
       await CommentEvent.updateOne({ _id: eventId }, {

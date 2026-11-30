@@ -24,16 +24,16 @@ const emptyDraft = (username) => ({
   matchType: "contains",
   isActive: true,
   privateReply: {
-    text: "Access chahiye? Neeche button dabao 👇",
+    text: "Hey there! Thanks for comment👇\n\nTap below and I will send you the access in just a moment",
     buttons: [{ type: "postback", title: "Send me access", payload: "SEND_ACCESS", url: "" }],
   },
   followGate: {
-    text: "Pehle follow karo, phir link milega ❤️",
+    text: "Oh, looks like you haven't followed me yet👀 \nHead over to my profile and tap follow when you get a chance 😊",
     profileUrl: username ? `https://www.instagram.com/${username}/` : "",
     confirmPayload: "I_AM_FOLLOWING",
   },
   reward: {
-    text: "Ye lo tumhara link! 🎉",
+    text: "Hi there! Appreciate your comment 👍 \nAs promised, here's the link for you ⬇️",
     buttons: [{ type: "web_url", title: "Open Link", url: "", payload: "" }],
   },
     publicReply: {
@@ -207,8 +207,8 @@ export default function CommentsPage() {
     : {
         text: draft.followGate.text,
         buttons: [
-          { type: "web_url", title: "Follow Karo ❤️", url: draft.followGate.profileUrl },
-          { type: "postback", title: "I am following", payload: draft.followGate.confirmPayload },
+          { type: "web_url", title: "Visit Profile", url: draft.followGate.profileUrl },
+          { type: "postback", title: "I am following ✅", payload: draft.followGate.confirmPayload },
         ],
       };
 

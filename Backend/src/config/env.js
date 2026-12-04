@@ -27,7 +27,7 @@ export const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
     queue: {
     enabled: process.env.QUEUE_ENABLED !== "false",
-    intervalMs: Number(process.env.QUEUE_INTERVAL_MS) || 60000,
+    intervalMs: Number(process.env.QUEUE_INTERVAL_MS) ||3000,
     batchSize: Math.min(12, Math.max(1, Number(process.env.QUEUE_BATCH_SIZE) || 9)),
     sendGapMs: Number(process.env.QUEUE_SEND_GAP_MS) || 5000,
     leaseMs: Number(process.env.QUEUE_LEASE_MS) || 120000,

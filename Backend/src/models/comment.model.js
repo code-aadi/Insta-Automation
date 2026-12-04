@@ -12,6 +12,7 @@ const commentRuleSchema = new mongoose.Schema(
     matchType: { type: String, enum: ["exact", "contains"], default: "contains" },
     isActive: { type: Boolean, default: true },
     order: { type: Number, default: 0 },
+replyDelaySeconds: { type: Number, default: 0, min: 0, max: 3600 }, 
 
     // Stage 1 — one-shot private reply (ek comment par sirf ek baar)
     privateReply: {

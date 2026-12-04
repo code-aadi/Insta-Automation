@@ -12,7 +12,7 @@ export default function RangeSlider({
       <div className="slider-header">
         <label className="slider-label">{label}</label>
         <span className="slider-value">
-          {value} {unit}
+          {value === 0 && label === "Private Reply Delay" ? "Instant (0 Sec)" :`${value} ${unit}` }
         </span>
       </div>
 

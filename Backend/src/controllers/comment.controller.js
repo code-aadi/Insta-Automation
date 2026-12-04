@@ -26,6 +26,10 @@ function rulePayload(body, existing = {}) {
   if (body.keywords !== undefined) p.keywords = cleanKeywords(body.keywords);
   if (body.matchType !== undefined) p.matchType = body.matchType === "exact" ? "exact" : "contains";
   if (body.isActive !== undefined) p.isActive = Boolean(body.isActive);
+ if (body.replyDelaySeconds !== undefined) {
+  const sec = Number(body.replyDelaySeconds);
+  p.replyDelaySeconds = Number.isFinite(sec) ? Math.min(60, Math.max(0, Math.floor(sec))) : 0;
+}
   if (body.privateReply !== undefined) {
     p.privateReply = {
       text: String(body.privateReply?.text || "").slice(0, 640),

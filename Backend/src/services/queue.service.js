@@ -328,3 +328,8 @@ export async function getQueueStats(botIgId) {
     recentErrors,
   };
 }
+
+
+async function dummy() {
+  const data = await OutboundJob.find()
+}

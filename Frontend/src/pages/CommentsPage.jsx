@@ -7,6 +7,7 @@ import {
 import DashboardLayout from "../components/DashboardLayout.jsx";
 import ButtonBuilder from "../components/ButtonBuilder.jsx";
 import { useApp } from "../context/AppContext.jsx";
+import RangeSlider from "../components/RangeSlider.jsx";
 
 const STAGES = [
   { id: "private", label: "Private Reply", icon: MessageSquare, hint: "One-shot DM after the comment" },
@@ -23,6 +24,7 @@ const emptyDraft = (username) => ({
   keywords: [],
   matchType: "contains",
   isActive: true,
+  replyDelaySeconds : 0,
   privateReply: {
     text: "Hey there! Thanks for comment👇\n\nTap below and I will send you the access in just a moment",
     buttons: [{ type: "postback", title: "Send me access", payload: "SEND_ACCESS", url: "" }],
@@ -65,7 +67,6 @@ export default function CommentsPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
-
   useEffect(() => {
     if (!undoRule) return;
     const t = setTimeout(() => setUndoRule(null), 9000);
@@ -116,6 +117,7 @@ export default function CommentsPage() {
     setDraft({
       ...emptyDraft(account?.username),
       ...rule,
+       replyDelaySeconds: rule.replyDelaySeconds ?? 0,
       privateReply: { ...rule.privateReply, buttons: rule.privateReply?.buttons || [] },
       followGate: { ...rule.followGate },
       reward: { ...rule.reward, buttons: rule.reward?.buttons || [] },
@@ -576,6 +578,15 @@ export default function CommentsPage() {
                       </div>
                       <ButtonBuilder buttons={draft.privateReply.buttons} max={3} label="Access Buttons" autoPayload
                         onChange={(b) => setDraft({ ...draft, privateReply: { ...draft.privateReply, buttons: b } })} />
+                        <RangeSlider label="Private Reply Delay" value={draft.replyDelaySeconds ?? 0}
+              min={0} max={60} unit="sec" onChange={(val) => setDraft((d) => ({ ...d, replyDelaySeconds: val }))} />
+            <span className="field-hint">
+  {draft.replyDelaySeconds === 0
+    ? "DM triggers immediately (actual delivery takes ~8–12s due to Instagram processing)."
+    : `Wait ${draft.replyDelaySeconds}s after a comment before sending (estimated delivery in ~${draft.replyDelaySeconds + 10}s).`}
+</span>
+
+
                     </>
                   )}
                   {stageTab === "public" && (

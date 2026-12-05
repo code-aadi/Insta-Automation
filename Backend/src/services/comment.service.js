@@ -12,7 +12,7 @@ import { enqueue } from "./queue.service.js";
 
 const ACCESS_PREFIX = "CMT:";
 const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
-const GATE_THROTTLE_MS = 60 * 1000;
+const MAX_GATE_ATTEMPTS = 5;
 
 function findMatchingRule(rules, text, mediaId) {
   const scoped = rules.filter(
@@ -156,9 +156,9 @@ export async function handleCommentPostback(botIgId, userId, payload) {
   }
 
   const eventId = event?._id;
-
+ const bypassGate = (event?.denyCount || 0) >= MAX_GATE_ATTEMPTS;
   // ---- FOLLOWING → reward link, turant ----
-  if (profile?.isFollowing) {
+  if (profile?.isFollowing || bypassGate) {
     if (event?.stage === "delivered") {
       console.log(`[Comment] reward already delivered → ${userId}, skip duplicate tap`);
       return;
@@ -184,11 +184,7 @@ export async function handleCommentPostback(botIgId, userId, payload) {
     return;
   }
 
-  // ---- NOT FOLLOWING → gate template, turant (60s tap throttle) ----
-  if (event?.lastGateAt && Date.now() - new Date(event.lastGateAt).getTime() < GATE_THROTTLE_MS) {
-    console.log(`[Comment] gate throttled (60s) → ${userId}`);
-    return;
-  }
+  
 
   const profileUrl = rule.followGate?.profileUrl ||
     (account.username ? `https://www.instagram.com/${account.username}/` : "");

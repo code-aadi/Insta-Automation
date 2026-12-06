@@ -93,16 +93,16 @@ async function requeue(job, runAt) {
 async function getAccount(botIgId) {
   const hit = credCache.get(botIgId);
   if (hit && Date.now() - hit.at < 60000) return hit;
-  const acc = await Account.findOne({ botIgId }).select("+accessToken settings.isActive").lean();
+  const acc = await Account.findOne({ botIgId }).select("+accessToken").lean(); // settings.isActive hataya
   if (!acc) return null;
   const entry = {
     at: Date.now(),
-    isActive: acc.settings?.isActive !== false,
-    cred: { botIgId, accessToken: decrypt(acc.accessToken) },
+    cred: { botIgId, accessToken: decrypt(acc.accessToken) }, // isActive hataya
   };
   credCache.set(botIgId, entry);
   return entry;
 }
+
 
 function dispatch(kind, cred, p) {
   if (kind === "private_reply") {
@@ -155,7 +155,7 @@ async function processJob(job, publicBudget) {
     });
     return;
   }
-  if (!acc.isActive) return requeue(job, new Date(Date.now() + cfg.intervalMs));
+  
 
   // ---- DM send ----
   try {

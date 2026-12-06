@@ -29,7 +29,7 @@ function findMatchingRule(rules, text, mediaId) {
 async function loadAccount(botIgId) {
   const account = await Account.findOne({ botIgId })
     .select("+accessToken username settings.isActive").lean();
-  if (!account || !account.settings?.isActive) return null;
+  if (!account) return null;
   return account;
 }
 

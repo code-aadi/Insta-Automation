@@ -162,8 +162,8 @@ export default function DashboardPage() {
 
           <div className="toggle-setting-row">
             <div>
-              <div className="field-label">Master Bot Switch</div>
-              <div className="field-hint">Turn off to pause automatic replies. Messages still get recorded.</div>
+              <div className="field-label">DM Auto-Reply Switch</div>
+              <div className="field-hint">Turn off to pause automatic DM replies (Keyword & AI). Your Comment Rules will keep running.</div>
             </div>
             <button type="button" role="switch" aria-checked={isActive}
               className={`switch-btn ${isActive ? "is-on" : ""}`}

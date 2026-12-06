@@ -77,10 +77,17 @@ const commentId = String(value?.id || "");
 
   await CommentRule.updateOne({ _id: rule._id }, { $inc: { "stats.matched": 1 } });
 
-  const rawButtons = rule.privateReply?.buttons?.length
-    ? rule.privateReply.buttons
-    : [{ type: "postback", title: "Send me access", payload: "SEND_ACCESS" }];
+ const isFollowGateOn = rule.followGate?.enabled === true;
 
+ 
+  const dmText = isFollowGateOn ? rule.privateReply.text : rule.reward.text;
+
+  
+  const rawButtons = isFollowGateOn
+    ? (rule.privateReply?.buttons?.length
+        ? rule.privateReply.buttons
+        : [{ type: "postback", title: "Send me access", payload: "SEND_ACCESS" }])
+    : (rule.reward?.buttons || []);
   const buttons = rawButtons.map((b) =>
     b.type === "postback" ? { ...b, payload: `${ACCESS_PREFIX}${rule._id}:access` } : b
   );
@@ -101,19 +108,21 @@ const commentId = String(value?.id || "");
 
   const delayMs = Math.max(0, Number(rule.replyDelaySeconds || 0)) * 1000;
 
-  await enqueue({
+ await enqueue({
     botIgId,
     kind: "private_reply",
     commentAt,
     delayMs,
     dedupeKey: `pr:${commentId}`,
-    payload: { commentId, text: rule.privateReply.text, buttons, publicText },
+    payload: { commentId, text: dmText, buttons, publicText }, // <--- dmText use kiya
     effects: {
       eventId: String(event._id),
       ruleId: String(rule._id),
-      eventSet: { stage: "private_replied" },
-      eventNow: ["privateReplyAt"],
-      ruleInc: { "stats.replied": 1 },
+      eventSet: { stage: isFollowGateOn ? "private_replied" : "delivered" },
+      eventNow: isFollowGateOn ? ["privateReplyAt"] : ["privateReplyAt", "deliveredAt"],
+      ruleInc: isFollowGateOn
+        ? { "stats.replied": 1 }
+        : { "stats.replied": 1, "stats.delivered": 1 },
     },
   });
 

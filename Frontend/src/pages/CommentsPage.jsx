@@ -30,6 +30,7 @@ const emptyDraft = (username) => ({
     buttons: [{ type: "postback", title: "Send me access", payload: "SEND_ACCESS", url: "" }],
   },
   followGate: {
+    enabled: false,
     text: "Oh, looks like you haven't followed me yet👀 \nHead over to my profile and tap follow when you get a chance 😊",
     profileUrl: username ? `https://www.instagram.com/${username}/` : "",
     confirmPayload: "I_AM_FOLLOWING",
@@ -109,7 +110,10 @@ export default function CommentsPage() {
   const openCreate = () => {
     setEditing(null);
     setDraft(emptyDraft(account?.username));
-    setKeywordDraft(""); setStageTab("private"); setError(""); setModalOpen(true);
+    setKeywordDraft("");
+    setStageTab("reward"); // <--- "private" ki jagah "reward" karein
+    setError("");
+    setModalOpen(true);
   };
 
   const openEdit = (rule) => {
@@ -117,18 +121,21 @@ export default function CommentsPage() {
     setDraft({
       ...emptyDraft(account?.username),
       ...rule,
-       replyDelaySeconds: rule.replyDelaySeconds ?? 0,
+      replyDelaySeconds: rule.replyDelaySeconds ?? 0,
       privateReply: { ...rule.privateReply, buttons: rule.privateReply?.buttons || [] },
-      followGate: { ...rule.followGate },
+      followGate: {...rule.followGate,  enabled: Boolean(rule.followGate?.enabled) },
       reward: { ...rule.reward, buttons: rule.reward?.buttons || [] },
-            publicReply: {
+      publicReply: {
         enabled: rule.publicReply?.enabled !== false,
         replies: rule.publicReply?.replies?.length
           ? rule.publicReply.replies
           : emptyDraft(account?.username).publicReply.replies,
       },
     });
-    setKeywordDraft(""); setStageTab("private"); setError(""); setModalOpen(true);
+    setKeywordDraft("");
+    setStageTab(rule.followGate?.enabled ? "private" : "reward"); 
+    setError("");
+    setModalOpen(true);
   };
 
   const addKeywords = () => {
@@ -154,12 +161,16 @@ export default function CommentsPage() {
       return setError("Select at least one post or reel.");
     if (!draft.matchAll && keywords.length === 0)
       return setError("Add a keyword, or turn on 'Any comment'.");
-    if (!draft.privateReply.text.trim()) return setError("Private reply text is required.");
+   if (draft.followGate?.enabled && !draft.privateReply.text.trim()) {
+  return setError("Private reply text is required.");
+}
+
     if (!draft.reward.text.trim()) return setError("Reward message text is required.");
-        if (draft.publicReply.enabled) {
-      const n = draft.publicReply.replies.map((r) => r.trim()).filter(Boolean).length;
-      if (n === 1) return setError("Keep at least 2 public reply variations, or turn public reply off.");
-    }
+      if (draft.publicReply.enabled) {
+  const n = draft.publicReply.replies.map((r) => r.trim()).filter(Boolean).length;
+  if (n < 3) return setError("Keep at least 3 public reply variations, or turn public reply off.");
+}
+
 
     setError(""); setSaving(true);
     const payload = { ...draft, keywords, name: draft.name.trim() };
@@ -204,15 +215,20 @@ export default function CommentsPage() {
   const toggleSelect = (id) =>
     setSelected((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  const previewStage = stageTab === "private" ? draft.privateReply
-    : stageTab === "reward" ? draft.reward
-    : {
-        text: draft.followGate.text,
-        buttons: [
-          { type: "web_url", title: "Visit Profile", url: draft.followGate.profileUrl },
-          { type: "postback", title: "I am following ✅", payload: draft.followGate.confirmPayload },
-        ],
-      };
+  const previewStage = !draft.followGate?.enabled
+  ? draft.reward
+  : stageTab === "private"
+  ? draft.privateReply
+  : stageTab === "reward"
+  ? draft.reward
+  : {
+      text: draft.followGate.text,
+      buttons: [
+        { type: "web_url", title: "Visit Profile", url: draft.followGate.profileUrl },
+        { type: "postback", title: "I am following ✅", payload: draft.followGate.confirmPayload },
+      ],
+    };
+
 
   return (
     <DashboardLayout title="Comment Rules">
@@ -549,20 +565,60 @@ export default function CommentsPage() {
                     </select>
                   </div>
                 )}
+<div className="toggle-setting-row">
+  <div>
+    <div className="field-label">Ask to follow before sending link</div>
+    <div className="field-hint">
+      {draft.followGate?.enabled
+        ? "Users must follow your account first before receiving the reward link."
+        : "Off — Reward link is sent directly in the first DM."}
+    </div>
+  </div>
+  <button
+    type="button"
+    role="switch"
+    aria-checked={Boolean(draft.followGate?.enabled)}
+    className={`switch-btn ${draft.followGate?.enabled ? "is-on" : ""}`}
+    onClick={() => {
+      const nextEnabled = !draft.followGate?.enabled;
+      setDraft({
+        ...draft,
+        followGate: { ...draft.followGate, enabled: nextEnabled },
+      });
+      // Agar user OFF kare aur wo private/gate tab par ho, toh seedha reward tab par bhej dein
+      if (!nextEnabled && (stageTab === "private" || stageTab === "gate")) {
+        setStageTab("reward");
+      } else if (nextEnabled && stageTab === "reward") {
+        setStageTab("private");
+      }
+    }}
+  >
+    <span className="switch-thumb" />
+  </button>
+</div>
 
                 <div className="stage-editor">
-                  <div className="stage-tabs">
-                    {STAGES.map((s) => {
-                      const Icon = s.icon;
-                      return (
-                        <button key={s.id} type="button"
-                          className={`stage-tab stage-tab--${s.id} ${stageTab === s.id ? "is-active" : ""}`}
-                          onClick={() => setStageTab(s.id)}>
-                          <Icon size={14} /><span>{s.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                 <div className="stage-tabs">
+  {STAGES.filter((s) =>
+    draft.followGate?.enabled ? true : s.id === "reward" || s.id === "public"
+  ).map((s) => {
+    const Icon = s.icon;
+    const label =
+      !draft.followGate?.enabled && s.id === "reward" ? "Direct DM" : s.label;
+    return (
+      <button
+        key={s.id}
+        type="button"
+        className={`stage-tab stage-tab--${s.id} ${stageTab === s.id ? "is-active" : ""}`}
+        onClick={() => setStageTab(s.id)}
+      >
+        <Icon size={14} />
+        <span>{label}</span>
+      </button>
+    );
+  })}
+</div>
+
                   <p className="field-hint">{STAGES.find((s) => s.id === stageTab)?.hint}</p>
 
                   {stageTab === "private" && (
@@ -578,30 +634,25 @@ export default function CommentsPage() {
                       </div>
                       <ButtonBuilder buttons={draft.privateReply.buttons} max={3} label="Access Buttons" autoPayload
                         onChange={(b) => setDraft({ ...draft, privateReply: { ...draft.privateReply, buttons: b } })} />
-                        <RangeSlider label="Private Reply Delay" value={draft.replyDelaySeconds ?? 0}
-              min={0} max={60} unit="sec" onChange={(val) => setDraft((d) => ({ ...d, replyDelaySeconds: val }))} />
-            <span className="field-hint">
-  {draft.replyDelaySeconds === 0
-    ? "DM triggers immediately (actual delivery takes ~8–12s due to Instagram processing)."
-    : `Wait ${draft.replyDelaySeconds}s after a comment before sending (estimated delivery in ~${draft.replyDelaySeconds + 10}s).`}
-</span>
+                      
 
 
                     </>
                   )}
                   {stageTab === "public" && (
                     <>
-                                          <div className="notice notice--warn">
-                        Identical replies at volume look like spam to Instagram. Keep at least{" "}
-                        <strong>2 variations</strong> — they rotate in order, so the same line never
-                        goes twice in a row. Public replies are also capped at 20/min; private DMs
-                        are never throttled.
-                      </div>
+                        <div className="notice notice--warn">
+  Identical replies at volume look like spam to Instagram. Keep at least{" "}
+  <strong>3 variations</strong> — they rotate in order, so the same line never
+  repeats back-to-back. Public replies are capped at 200/hour for safety; private DMs
+  are never skipped.
+</div>
+
                       <div className="toggle-setting-row">
                         <div>
                           <div className="field-label">Reply publicly on the comment</div>
                           <div className="field-hint">
-                            A random line is picked each time so it never looks copy-pasted.
+                           Replies rotate in order (1 → 2 → 3) so your comments never look copy-pasted.
                           </div>
                         </div>
                         <button type="button" role="switch" aria-checked={draft.publicReply.enabled}
@@ -647,9 +698,9 @@ export default function CommentsPage() {
                                   },
                                 })} />
                                                            <button type="button" className="btn btn-ghost btn-icon"
-                                disabled={draft.publicReply.replies.length <= 2}
-                                title={draft.publicReply.replies.length <= 2
-                                  ? "Minimum 2 variations. Turn the toggle off if you don't want public replies."
+                                disabled={draft.publicReply.replies.length <= 3}
+                                title={draft.publicReply.replies.length <= 3
+                                  ? "Minimum 3 variations. Turn the toggle off if you don't want public replies."
                                   : "Remove variation"}
                                 onClick={() => setDraft({
                                   ...draft,
@@ -714,7 +765,14 @@ export default function CommentsPage() {
                     </>
                   )}
                 </div>
-
+<RangeSlider label="Private Reply Delay" value={draft.replyDelaySeconds ?? 0}
+              min={0} max={60} unit="sec" onChange={(val) => setDraft((d) => ({ ...d, replyDelaySeconds: val }))} />
+            <span className="field-hint">
+  {draft.replyDelaySeconds === 0
+    ? "DM triggers immediately (actual delivery takes ~8–12s due to Instagram processing)."
+    : `Wait ${draft.replyDelaySeconds}s after a comment before sending (estimated delivery in ~${draft.replyDelaySeconds + 10}s).`}
+</span>
+  
                 <div className="toggle-setting-row">
                   <div>
                     <div className="field-label">Funnel Active</div>

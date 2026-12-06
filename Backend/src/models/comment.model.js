@@ -21,6 +21,7 @@ replyDelaySeconds: { type: Number, default: 0, min: 0, max: 3600 },
     },
     // Stage 2 — follow confirm na hone par
     followGate: {
+      enabled: { type: Boolean, default: false },
       text: { type: String, default: "Oh, looks like you haven't followed me yet👀 \nHead over to my profile and tap follow when you get a chance 😊" },
       profileUrl: { type: String, default: "" },
       confirmPayload: { type: String, default: "I_AM_FOLLOWING" },

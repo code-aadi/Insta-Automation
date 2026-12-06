@@ -38,6 +38,7 @@ function rulePayload(body, existing = {}) {
   }
   if (body.followGate !== undefined) {
     p.followGate = {
+       enabled: Boolean(body.followGate?.enabled),
       text: String(body.followGate?.text || "").slice(0, 640),
       profileUrl: String(body.followGate?.profileUrl || "").trim(),
       confirmPayload: String(body.followGate?.confirmPayload || "I_AM_FOLLOWING").trim().slice(0, 100),
@@ -67,16 +68,23 @@ function validateRule(p) {
     return "Select at least one post or reel";
   if (!p.matchAll && (!p.keywords || p.keywords.length === 0))
     return "Add a keyword, or turn on 'Any comment'";
-  if (!p.privateReply?.text) return "Private reply text is required";
+
+  // <--- SIRF TAB CHECK KAREIN JAB FOLLOW GATE ON HO --->
+  if (p.followGate?.enabled && !p.privateReply?.text) {
+    return "Private reply text is required";
+  }
+
   if (!p.reward?.text) return "Reward message text is required";
-    if (p.publicReply?.enabled !== false) {
+
+  if (p.publicReply?.enabled !== false) {
     const n = (p.publicReply?.replies || []).filter(Boolean).length;
-    if (n === 1) {
-      return "Keep at least 2 public reply variations, or turn public reply off";
+    if (n < 3) {
+      return "Keep at least 3 public reply variations, or turn public reply off";
     }
   }
   return null;
 }
+
 
 export const listCommentRules = async (req, res) => {
   try {

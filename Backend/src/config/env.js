@@ -26,19 +26,19 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
     queue: {
-    enabled: process.env.QUEUE_ENABLED !== "false",
-    intervalMs: Number(process.env.QUEUE_INTERVAL_MS) ||3000,
-    batchSize: Math.min(12, Math.max(1, Number(process.env.QUEUE_BATCH_SIZE) || 9)),
-    sendGapMs: Number(process.env.QUEUE_SEND_GAP_MS) || 5000,
-    leaseMs: Number(process.env.QUEUE_LEASE_MS) || 120000,
-    maxAttempts: Number(process.env.QUEUE_MAX_ATTEMPTS) || 5,
+  enabled: true,
+  intervalMs: 3000,         // Har 3 second mein DB check hoga
+  batchSize: 12,            // Ek cycle mein max 12 jobs process hongi
+  sendGapMs: 2000,          // Do DMs ke beech 2 second ka gap
+  leaseMs: 120000,          // 2 minute ka crash-recovery lock
+  maxAttempts: 5,           // Fail hone par max 5 retries
 
-    windowMs: 60 * 60 * 1000,
-    privateHourlyCap:
-      Number(process.env.QUEUE_PRIVATE_HOURLY_CAP || process.env.QUEUE_DM_HOURLY_CAP) || 500,
-    publicHourlyCap: Number(process.env.QUEUE_PUBLIC_HOURLY_CAP) || 150,
-    expiryMs: 7 * 24 * 60 * 60 * 1000,
-  },
+  windowMs: 60 * 60 * 1000, // 1 ghante ka rolling window
+  privateHourlyCap: 680,    // 1 ghante mein max 680 DMs (750 limit ke andar safe)
+  publicHourlyCap: 200,     // 1 ghante mein max 200 public replies
+  expiryMs: 7 * 24 * 60 * 60 * 1000, // 7 din baad purane comments expire
+},
+
 };
 
 

@@ -123,7 +123,7 @@ export default function DashboardLayout({ title = "Workspace", children }) {
               {isCommentZone ? `${activeCommentCount} comment rules` : `${activeRulesCount} DM rules`}
             </span>
             <span className="bot-state-chip" data-on={isBotActive}>
-              {isBotActive ? `Bot Active · ${(account?.settings?.botMode || "hybrid").toUpperCase()}` : "Bot Paused"}
+              {isBotActive ? `DMs Active · ${(account?.settings?.botMode || "hybrid").toUpperCase()}` : "DMs Deactive"}
             </span>
             <button type="button" className="btn btn-secondary btn-icon" onClick={toggleTheme}
               aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}>

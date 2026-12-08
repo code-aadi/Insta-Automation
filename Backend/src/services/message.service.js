@@ -16,6 +16,33 @@ import { checkRateLimit } from "../helper/checkRateLimit.js";
 import { decrypt } from "../helper/crypto.js";
 import { matchKeywordRule } from "../helper/matchKeywordRule.js";
 
+const fallbackCooldown = new Map(); 
+const FALLBACK_COOLDOWN_MS = 60 * 60 * 1000; 
+const MAX_COOLDOWN_ENTRIES = 10000;
+
+function canSendFallback(botIgId, senderId) {
+  const key = `${botIgId}:${senderId}`;
+  const now = Date.now();
+  const lastSent = fallbackCooldown.get(key) || 0;
+
+  if (now - lastSent < FALLBACK_COOLDOWN_MS) {
+    return false; 
+  }
+
+  
+  if (lastSent) fallbackCooldown.delete(key);
+
+  
+  if (fallbackCooldown.size >= MAX_COOLDOWN_ENTRIES) {
+    const oldestKey = fallbackCooldown.keys().next().value;
+    if (oldestKey) fallbackCooldown.delete(oldestKey);
+  }
+
+  fallbackCooldown.set(key, now);
+  return true;
+}
+
+
 export async function handleIncomingMessage(
   botIgId,
   senderId,
@@ -343,6 +370,8 @@ async function processReply(botIgId, senderId, conversationId) {
         reply = noMatchReply;
         replySource = "fallback";
       } else {
+        const customFallback = (account.settings?.fallbackMessage || "").trim();
+
         // AI reply banne wala hai -> ab typing_on bhejo
         try {
           await sendTypingIndicator(credentials, senderId, "typing_on");
@@ -368,20 +397,32 @@ async function processReply(botIgId, senderId, conversationId) {
           })
           .filter(Boolean);
 
+        const handleAiFallback = async () => {
+          if (!customFallback || !canSendFallback(account.botIgId, senderId)) {
+            if (typingOn) {
+              await sendTypingIndicator(credentials, senderId, "typing_off").catch(() => {});
+            }
+            return false;
+          }
+          reply = customFallback;
+          replySource = "fallback";
+          return true;
+        };
+
         try {
           const aiResult = await getReply({
             userDetails: filteredUserDetails,
             businessInfo: account.businessInfo,
             history,
             aiProviders,
-            fallbackMessage: account.settings?.fallbackMessage,
+            fallbackMessage: customFallback,
           });
 
-          reply = aiResult.text;
-
           if (aiResult.isFallback) {
-            replySource = "fallback";
+            const ok = await handleAiFallback();
+            if (!ok) return;
           } else {
+            reply = aiResult.text;
             replySource = "ai";
             aiMeta = {
               model: aiResult.modelUsed,
@@ -392,13 +433,12 @@ async function processReply(botIgId, senderId, conversationId) {
           }
         } catch (error) {
           console.error("AI reply error:", error);
-          reply =
-            account.settings?.fallbackMessage ||
-            "Abhi ispe thoda kaam chal rha hai. Thodi der baad try karna.";
-          replySource = "fallback";
+          const ok = await handleAiFallback();
+          if (!ok) return;
         }
       }
     }
+
 
        // ---------- 6. Outgoing message DB mein save (pending) ----------
     let outgoingMessage;
@@ -474,20 +514,8 @@ async function processReply(botIgId, senderId, conversationId) {
   }
 }
 
-const MEDIA_COOLDOWN_MS = 30 * 1000;
+const MEDIA_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown
 const lastMediaReply = new Map();
-
-const MEDIA_REPLIES = {
-  audio: "Voice message sunna abhi seekh raha hu 😅 Text mein likh do, turant jawab dunga!",
-  video: "Video dekhne ki powers abhi nahi mili 😄 Text mein bol do, main yahin hu!",
-  image: "Photo toh mast lag rahi hogi, par mujhe abhi sirf text samajh aata hai 😎 Likh ke batao!",
-  ig_reel: "Reel dekh nahi sakta abhi 😅 Batao kya chahiye, text mein likh do!",
-  reel: "Reel dekh nahi sakta abhi 😅 Batao kya chahiye, text mein likh do!",
-  share: "Post share kiya hai na? Main dekh nahi sakta 😄 Text mein bata do kya chahiye!",
-  story_mention: "Story mein mention ke liye thanks yaar! 🙌 Kuch chahiye toh text mein likh do.",
-  file: "File kholna abhi nahi aata mujhe 😅 Text mein likh do, main ready hu!",
-  default: "Ye wala format mere sar ke upar se gaya 😅 Text mein likho, main ready hu!",
-};
 
 export async function handleMediaMessage(
   botIgId,
@@ -505,6 +533,7 @@ export async function handleMediaMessage(
   const conversationId = generateConversationId(senderId, botIgId);
   const messageDate = new Date(messageTimeStamp || Date.now());
   const type = mediaType || "default";
+  const isStoryMention = type === "story_mention";
 
   // 1. Incoming media HAMESHA save (messageId se dedupe)
   try {
@@ -535,38 +564,45 @@ export async function handleMediaMessage(
 
   const credentials = { botIgId, accessToken };
 
-  // 2. Lead ensure — photo bhejne wala bhi inbox mein aayega
+ 
   await ensureLead(botIgId, senderId, messageDate, accessToken);
 
-  // 3. Bot paused -> record ho gaya, reply nahi
+ 
   if (!account.settings?.isActive) return;
 
-  // 4. Media reply cooldown (30 sec, per user)
-  const key = `${botIgId}_${senderId}`;
+  
+  const rawReply = isStoryMention
+    ? account.settings?.storyMentionReply
+    : account.settings?.mediaReply;
+
+  const reply = (rawReply || "").trim();
+  if (!reply) return; 
+
+  
+  const key = `${botIgId}_${senderId}_${isStoryMention ? "story" : "media"}`;
   const last = lastMediaReply.get(key) || 0;
   if (Date.now() - last < MEDIA_COOLDOWN_MS) return;
 
   lastMediaReply.set(key, Date.now());
   setTimeout(() => lastMediaReply.delete(key), MEDIA_COOLDOWN_MS).unref();
 
-  // 5. FOLLOW GATE — ab media par bhi lagega
-  let userDetails = await User.findOne({ botIgId, instagramId: senderId }).lean();
-  if (account.settings?.requireFollow) {
-    // Fresh status lo, taaki abhi-abhi follow karne wala galat block na ho
-    userDetails = await refreshLeadProfile(botIgId, senderId, accessToken);
+  if (!isStoryMention) {
+    let userDetails = await User.findOne({ botIgId, instagramId: senderId }).lean();
+    if (account.settings?.requireFollow) {
+      userDetails = await refreshLeadProfile(botIgId, senderId, accessToken);
+    }
+
+    const blocked = await checkFollowGate({
+      account,
+      credentials,
+      senderId,
+      conversationId,
+      userDetails,
+    });
+    if (blocked) return;
   }
 
-  const blocked = await checkFollowGate({
-    account,
-    credentials,
-    senderId,
-    conversationId,
-    userDetails,
-  });
-  if (blocked) return;
-
-  // 6. Media reply bhejo + transcript mein save
-  const reply = MEDIA_REPLIES[type] || MEDIA_REPLIES.default;
+  // 7. Custom reply bhejo + transcript mein save
   await sendSystemMessage(credentials, senderId, conversationId, reply);
 }
 

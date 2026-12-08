@@ -25,11 +25,15 @@ export default function DashboardPage() {
   const [followReminderCooldownHours, setFollowReminderCooldownHours] = useState(24);
   const [noMatchReply, setNoMatchReply] = useState("");
   const [fallbackMessage, setFallbackMessage] = useState("");
+const [storyMentionReply, setStoryMentionReply] = useState("");
+const [mediaReply, setMediaReply] = useState("");
 
   useEffect(() => {
     if (!account?.settings) return;
     setReplyDelaySeconds(account.settings.replyDelaySeconds ?? 3);
     setIsActive(account.settings.isActive ?? true);
+    setStoryMentionReply(account.settings?.storyMentionReply || "");
+   setMediaReply(account.settings?.mediaReply || "");
     setBotMode(account.settings.botMode || "hybrid");
     setRequireFollow(account.settings.requireFollow ?? false);
     setFollowMessage(account.settings.followMessage || "");
@@ -70,7 +74,7 @@ export default function DashboardPage() {
     try {
       await updateSettings({
         isActive, botMode, requireFollow, followMessage, followButtons,
-        followReminderCooldownHours, noMatchReply, fallbackMessage, replyDelaySeconds,
+        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds,
       });
     } finally { setSaving(false); }
   };
@@ -156,7 +160,7 @@ export default function DashboardPage() {
           <div className="panel-head">
             <div>
               <h2 className="panel-title">Bot Controls &amp; Mode</h2>
-              <p className="panel-sub">Keyword Rules, AI, or Hybrid — DM replies ka behaviour</p>
+              <p className="panel-sub">Keyword Rules, AI, or Hybrid — behaviour of DM replies</p>
             </div>
           </div>
 
@@ -171,6 +175,23 @@ export default function DashboardPage() {
               <span className="switch-thumb" />
             </button>
           </div>
+{!isActive && (
+  <div className="notice notice--warn" style={{ marginTop: "12px", marginBottom: "16px" }}>
+    <strong>DM Auto-Reply is paused.</strong> Incoming messages are still recorded in your Live Inbox,
+    but automatic replies won&apos;t be sent until you turn this switch ON and save.
+  </div>
+)}
+
+<div
+  style={{
+   display: "flex",
+    flexDirection: "column",
+    gap: "18px",
+    opacity: isActive ? 1 : 0.5,
+    pointerEvents: isActive ? "auto" : "none",
+    transition: "opacity 0.2s ease",
+  }}
+>
 
           <div className="field-group">
             <label className="field-label">Reply Mode</label>
@@ -240,18 +261,53 @@ export default function DashboardPage() {
           {botMode === "rules" ? (
             <div className="field-group">
               <label htmlFor="nomatch-msg" className="field-label">No-Match Reply (Optional)</label>
-              <input id="nomatch-msg" type="text" className="input-control"
+              <textarea rows={3} id="nomatch-msg"  className="input-control"
                 value={noMatchReply} onChange={(e) => setNoMatchReply(e.target.value)}
                 placeholder='Leave blank to stay silent, or e.g. Reply "price" for rates' />
             </div>
           ) : (
             <div className="field-group">
               <label htmlFor="fallback-msg" className="field-label">AI Fallback Message (When AI API fails / missing)</label>
-              <input id="fallback-msg" type="text" className="input-control"
+              <textarea rows={3} id="fallback-msg"  className="input-control" placeholder="Leave blank to stay silent if AI fails, or e.g. Thanks! We'll reply soon"
                 value={fallbackMessage} onChange={(e) => setFallbackMessage(e.target.value)} />
             </div>
           )}
+<div className="field-group">
+  <label htmlFor="story-mention-msg" className="field-label">
+    Story Mention Reply (Optional)
+  </label>
+  <textarea
+    rows={2}
+    id="story-mention-msg"
+    className="input-control"
+    value={storyMentionReply}
+    maxLength={640}
+    onChange={(e) => setStoryMentionReply(e.target.value)}
+    placeholder="Leave blank to stay silent, or e.g. Thanks for mentioning us in your story! 🙌"
+  />
+  <span className="field-hint">
+    Sent automatically when someone tags your account in their Instagram Story.
+  </span>
+</div>
 
+<div className="field-group">
+  <label htmlFor="media-reply-msg" className="field-label">
+    Media &amp; Reel Reply (Optional)
+  </label>
+  <textarea
+    rows={2}
+    id="media-reply-msg"
+    className="input-control"
+    value={mediaReply}
+    maxLength={640}
+    onChange={(e) => setMediaReply(e.target.value)}
+    placeholder="Leave blank to ignore photos/reels/voice notes, or e.g. I can only read text — type what you need!"
+  />
+  <span className="field-hint">
+    Sent when someone sends an image, video, reel, or voice message (5-min cooldown per user).
+  </span>
+</div>
+</div>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <Save size={15} /><span>{saving ? "Saving..." : "Save Bot Settings"}</span>

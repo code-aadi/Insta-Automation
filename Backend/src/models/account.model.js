@@ -126,7 +126,15 @@ const accountSchema = new mongoose.Schema(
       },
       fallbackMessage: {
         type: String,
-        default: "Thanks for your message! Hum jaldi aapko reply karenge.",
+        default: "",
+      },
+       storyMentionReply: {
+        type: String,
+        default: "", 
+      },
+      mediaReply: {
+        type: String,
+        default: "", 
       },
       replyDelaySeconds : {
      type : Number,

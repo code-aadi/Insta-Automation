@@ -84,6 +84,8 @@ export const updateSettings = async (req, res) => {
       noMatchReply,
       fallbackMessage,
       replyDelaySeconds,
+      storyMentionReply, 
+        mediaReply,  
       followReminderCooldownHours,
       followButtons
     } = req.body;
@@ -125,6 +127,8 @@ if (followReminderCooldownHours !== undefined) {
     if (noMatchReply !== undefined) updates["settings.noMatchReply"] = noMatchReply;
     if (fallbackMessage !== undefined) updates["settings.fallbackMessage"] = fallbackMessage;
     if (followButtons !== undefined) updates["settings.followButtons"] = cleanButtons(followButtons);
+    if (storyMentionReply !== undefined) updates["settings.storyMentionReply"] = String(storyMentionReply).slice(0, 640);
+if (mediaReply !== undefined) updates["settings.mediaReply"] = String(mediaReply).slice(0, 640);
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ error: "No valid fields to update" });
     }

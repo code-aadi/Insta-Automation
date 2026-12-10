@@ -318,6 +318,10 @@ async function processReply(botIgId, senderId, conversationId) {
       .lean();
 
     if (!account || !account.settings?.isActive) return;
+ const leadState = await User.findOne({ botIgId, instagramId: senderId })
+      .select("botEnabled")
+      .lean();
+    if (leadState?.botEnabled === false) return;
 
     credentials = {
       botIgId,
@@ -569,7 +573,10 @@ export async function handleMediaMessage(
 
  
   if (!account.settings?.isActive) return;
-
+const leadState = await User.findOne({ botIgId, instagramId: senderId })
+    .select("botEnabled")
+    .lean();
+  if (leadState?.botEnabled === false) return;
   
   const rawReply = isStoryMention
     ? account.settings?.storyMentionReply

@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import DashboardLayout from "../components/DashboardLayout.jsx";
+import { apiFetch } from "../lib/api.js";
 import { useApp } from "../context/AppContext.jsx";
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function getInitials(user) {
@@ -41,8 +41,8 @@ function formatDate(value) {
 
 function formatDayLabel(value) {
   const diff = daysAgo(value);
-  if (diff === 0) return "Aaj";
-  if (diff === 1) return "Kal";
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
   return formatDate(value);
 }
 
@@ -76,9 +76,13 @@ export default function InboxPage() {
   const [messages, setMessages] = useState([]);
   const [loadingLeads, setLoadingLeads] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
-
   const [searchTerm, setSearchTerm] = useState("");
+  const [togglingBot, setTogglingBot] = useState(false)
   const [followTab, setFollowTab] = useState("all");
+
+
+
+
 
   const chatEndRef = useRef(null);
   const prevMsgCountRef = useRef(0);
@@ -169,6 +173,42 @@ export default function InboxPage() {
   }, [leads, followTab, searchTerm]);
 
   const activeLead = leads.find((u) => u.instagramId === selectedId) || null;
+
+
+  const handleToggleUserBot = async () => {
+  if (!activeLead || togglingBot) return;
+  const nextState = activeLead.botEnabled === false ? true : false;
+
+  // 1. Sirf leads array update karein -> activeLead apne aap update ho jayega!
+  setLeads((prev) =>
+    prev.map((u) =>
+      u.instagramId === activeLead.instagramId ? { ...u, botEnabled: nextState } : u
+    )
+  );
+
+  // 2. Backend API call bhejein
+  setTogglingBot(true);
+  try {
+    await apiFetch(`/api/account/leads/${activeLead.instagramId}/bot`, {
+      method: "PATCH",
+      body: { botEnabled: nextState },
+    });
+    showToast(
+      nextState ? "Bot auto-reply enabled for this user" : "Bot paused for this user",
+      "success"
+    );
+  } catch (err) {
+    // Error aaye toh wapas purani state par le aayein
+    setLeads((prev) =>
+      prev.map((u) =>
+        u.instagramId === activeLead.instagramId ? { ...u, botEnabled: !nextState } : u
+      )
+    );
+    showToast(err.message || "Failed to update bot status", "error");
+  } finally {
+    setTogglingBot(false);
+  }
+};
 
   return (
     <DashboardLayout title="Live Inbox">
@@ -265,6 +305,7 @@ export default function InboxPage() {
                         {user.isFollowing ? "Following ✓" : "Not following"}
                         {user.followerCount ? ` · ${user.followerCount} followers` : ""}
                       </span>
+                      <span className="thread-time" style={{color : "green"}}>{user.botEnabled === false ? "Bot Paused" : ""} </span>
                     </div>
                   </button>
                 );
@@ -296,6 +337,20 @@ export default function InboxPage() {
                     IG ID: <span className="tabular-num">{activeLead.instagramId}</span>
                   </span>
                 </div>
+                <span style={{display : "flex", gap : "10px"}}>
+                  <p>Auto Reply : {activeLead.botEnabled ? "ON" : "OFF"}</p>
+                 <button
+  type="button"
+  role="switch"
+  disabled={togglingBot}
+  aria-checked={activeLead?.botEnabled !== false}
+  className={`switch-btn ${activeLead?.botEnabled !== false ? "is-on" : ""}`}
+  onClick={handleToggleUserBot}
+>
+  <span className="switch-thumb" />
+</button>
+
+                </span>
               </div>
 
               <div className="chat-messages">
@@ -362,6 +417,22 @@ export default function InboxPage() {
 })
                 )}
                 <div ref={chatEndRef} />
+             {activeLead?.botEnabled === false && (
+  <div
+    style={{
+      padding: "8px 14px",
+      background: "#fef3c7",
+      color: "#92400e",
+      fontSize: "12.5px",
+      textAlign: "center",
+      borderTop: "1px solid #fde68a",
+    }}
+  >
+    ⏸️ Auto-reply is paused for <strong>@{activeLead.username || "this user"}</strong>. You can reply manually from Instagram.
+  </div>
+)}
+
+
               </div>
             </>
           )}

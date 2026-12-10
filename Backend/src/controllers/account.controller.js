@@ -485,3 +485,22 @@ export const reorderAiProviders = async (req, res) => {
     return res.status(400).json({ error: error.message });
   }
 };
+
+
+export const toggleLeadBot = async (req, res) => {
+  try {
+    const { instagramId } = req.params;
+    const { botEnabled } = req.body;
+
+    const lead = await User.findOneAndUpdate(
+      { botIgId: req.botIgId, instagramId },
+      { $set: { botEnabled: Boolean(botEnabled) } },
+      { new: true }
+    ).lean();
+
+    if (!lead) return res.status(404).json({ error: "User not found" });
+    return res.json({ lead });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+};

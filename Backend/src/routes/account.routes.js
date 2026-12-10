@@ -16,6 +16,7 @@ import {
   refreshToken,
   fetchModels,
   reorderAiProviders,
+  toggleLeadBot,
 } from "../controllers/account.controller.js";
 
 const router = express.Router();
@@ -27,6 +28,7 @@ router.use(requireAuth);
 router.get("/me", getMyAccount);
 router.patch("/business-info", updateBusinessInfo);
 router.patch("/settings", updateSettings);
+router.patch("/leads/:instagramId/bot", toggleLeadBot)
 // Keyword rules CRUD
 router.post("/rules", addKeywordRule);
 router.patch("/rules/:ruleId", updateKeywordRule);

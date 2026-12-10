@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     name: String,
     profilePic: String,
     followerCount: Number,
+    botEnabled: { type: Boolean, default: true },
     isFollowing: {
       type: Boolean,
       default: false,

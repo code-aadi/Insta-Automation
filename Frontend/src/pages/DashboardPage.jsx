@@ -167,7 +167,7 @@ const [mediaReply, setMediaReply] = useState("");
           <div className="toggle-setting-row">
             <div>
               <div className="field-label">DM Auto-Reply Switch</div>
-              <div className="field-hint">Turn off to pause automatic DM replies (Keyword & AI). Your Comment Rules will keep running.</div>
+              <div className="field-hint">Turn off to pause automatic DM replies (Keyword & AI) and stop saving incoming DMs to your Inbox. Your Comment Rules will keep running.</div>
             </div>
             <button type="button" role="switch" aria-checked={isDmEnable}
               className={`switch-btn ${isDmEnable ? "is-on" : ""}`}
@@ -177,8 +177,7 @@ const [mediaReply, setMediaReply] = useState("");
           </div>
 {!isDmEnable && (
   <div className="notice notice--warn" style={{ marginTop: "12px", marginBottom: "16px" }}>
-    <strong>DM Auto-Reply is paused.</strong> Incoming messages are still recorded in your Live Inbox,
-    but automatic replies won&apos;t be sent until you turn this switch ON and save.
+    <strong>DM Auto-Reply is paused.</strong> Incoming DMs will NOT be recorded in your Live Inbox, and automatic replies won't be sent until you turn this switch ON and save.
   </div>
 )}
 

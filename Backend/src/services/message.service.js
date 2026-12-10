@@ -55,7 +55,10 @@ export async function handleIncomingMessage(
     .lean();
 
   if (!account) return;
-
+if (account.isDmEnable === false) {
+    console.log(`[DM] ⏸️ Ignored: Global DM automation is OFF for bot ${botIgId}`);
+    return; 
+  }
   const conversationId = generateConversationId(senderId, botIgId);
   const messageDate = new Date(messageTimeStamp || Date.now());
 

@@ -102,9 +102,9 @@ const accountSchema = new mongoose.Schema(
 
     // Client-wise Bot Settings
     settings: {
-      isActive: {
+      isDmEnable: {
         type: Boolean,
-        default: true,
+        default: false,
       },
       botMode: {
         type: String,

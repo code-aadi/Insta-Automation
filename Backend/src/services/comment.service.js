@@ -28,7 +28,7 @@ function findMatchingRule(rules, text, mediaId) {
 
 async function loadAccount(botIgId) {
   const account = await Account.findOne({ botIgId })
-    .select("+accessToken username settings.isActive").lean();
+    .select("+accessToken username settings.isDmEnable").lean();
   if (!account) return null;
   return account;
 }

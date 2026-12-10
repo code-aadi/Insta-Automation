@@ -134,7 +134,7 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Settings update (isActive, botMode, requireFollow, etc.)
+  // Settings update (isDmEnable, botMode, requireFollow, etc.)
   const updateSettings = async (payload) => {
     try {
       const data = await apiFetch("/api/account/settings", {

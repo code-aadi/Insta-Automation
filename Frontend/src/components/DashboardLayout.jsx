@@ -14,7 +14,7 @@ export default function DashboardLayout({ title = "Workspace", children }) {
 
   const activeRulesCount = account?.keywordRules?.filter((r) => r.isActive !== false).length || 0;
   const activeCommentCount = (commentRules || []).filter((r) => r.isActive !== false).length;
-  const isBotActive = account?.settings?.isActive ?? false;
+  const isBotActive = account?.settings?.isDmEnable ?? false;
   const isCommentZone = location.pathname.startsWith("/comments");
 
   const groups = [

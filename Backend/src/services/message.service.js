@@ -51,7 +51,7 @@ export async function handleIncomingMessage(
   messageTimeStamp
 ) {
   const account = await Account.findOne({ botIgId })
-    .select("+accessToken settings.isActive settings.replyDelaySeconds")
+    .select("+accessToken settings.isDmEnable settings.replyDelaySeconds")
     .lean();
 
   if (!account) return;
@@ -90,7 +90,7 @@ export async function handleIncomingMessage(
   await ensureLead(botIgId, senderId, messageDate, accessToken);
 
   // 3. Bot paused -> record ho gaya, ab reply nahi
-  if (!account.settings?.isActive) return;
+  if (!account.settings?.isDmEnable) return;
 
   // 4. Rate limit
   const key = `${botIgId}_${senderId}`;
@@ -317,7 +317,7 @@ async function processReply(botIgId, senderId, conversationId) {
       .select("+accessToken +aiProviders.apiKey")
       .lean();
 
-    if (!account || !account.settings?.isActive) return;
+    if (!account || !account.settings?.isDmEnable) return;
  const leadState = await User.findOne({ botIgId, instagramId: senderId })
       .select("botEnabled")
       .lean();
@@ -572,7 +572,7 @@ export async function handleMediaMessage(
   await ensureLead(botIgId, senderId, messageDate, accessToken);
 
  
-  if (!account.settings?.isActive) return;
+  if (!account.settings?.isDmEnable) return;
 const leadState = await User.findOne({ botIgId, instagramId: senderId })
     .select("botEnabled")
     .lean();

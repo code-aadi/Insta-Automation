@@ -77,7 +77,7 @@ export const updateBusinessInfo = async (req, res) => {
 export const updateSettings = async (req, res) => {
   try {
     const {
-      isActive,
+      isDmEnable,
       botMode,
       requireFollow,
       followMessage,
@@ -120,7 +120,7 @@ if (followReminderCooldownHours !== undefined) {
 }
 
 
-    if (isActive !== undefined) updates["settings.isActive"] = Boolean(isActive);
+    if (isDmEnable !== undefined) updates["settings.isDmEnable"] = Boolean(isDmEnable);
     if (botMode !== undefined) updates["settings.botMode"] = botMode;
     if (requireFollow !== undefined) updates["settings.requireFollow"] = Boolean(requireFollow);
     if (followMessage !== undefined) updates["settings.followMessage"] = followMessage;

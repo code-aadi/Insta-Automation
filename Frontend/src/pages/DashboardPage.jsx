@@ -17,7 +17,7 @@ export default function DashboardPage() {
   const [refreshingToken, setRefreshingToken] = useState(false);
 
   const [replyDelaySeconds, setReplyDelaySeconds] = useState(3);
-  const [isActive, setIsActive] = useState(true);
+  const [isDmEnable, setIsDmEnable] = useState(false);
   const [botMode, setBotMode] = useState("hybrid");
   const [requireFollow, setRequireFollow] = useState(false);
   const [followMessage, setFollowMessage] = useState("");
@@ -31,7 +31,7 @@ const [mediaReply, setMediaReply] = useState("");
   useEffect(() => {
     if (!account?.settings) return;
     setReplyDelaySeconds(account.settings.replyDelaySeconds ?? 3);
-    setIsActive(account.settings.isActive ?? true);
+    setIsDmEnable(account.settings.isDmEnable ?? false);
     setStoryMentionReply(account.settings?.storyMentionReply || "");
    setMediaReply(account.settings?.mediaReply || "");
     setBotMode(account.settings.botMode || "hybrid");
@@ -73,7 +73,7 @@ const [mediaReply, setMediaReply] = useState("");
     setSaving(true);
     try {
       await updateSettings({
-        isActive, botMode, requireFollow, followMessage, followButtons,
+        isDmEnable, botMode, requireFollow, followMessage, followButtons,
         followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds,
       });
     } finally { setSaving(false); }
@@ -169,13 +169,13 @@ const [mediaReply, setMediaReply] = useState("");
               <div className="field-label">DM Auto-Reply Switch</div>
               <div className="field-hint">Turn off to pause automatic DM replies (Keyword & AI). Your Comment Rules will keep running.</div>
             </div>
-            <button type="button" role="switch" aria-checked={isActive}
-              className={`switch-btn ${isActive ? "is-on" : ""}`}
-              onClick={() => setIsActive((p) => !p)}>
+            <button type="button" role="switch" aria-checked={isDmEnable}
+              className={`switch-btn ${isDmEnable ? "is-on" : ""}`}
+              onClick={() => setIsDmEnable((p) => !p)}>
               <span className="switch-thumb" />
             </button>
           </div>
-{!isActive && (
+{!isDmEnable && (
   <div className="notice notice--warn" style={{ marginTop: "12px", marginBottom: "16px" }}>
     <strong>DM Auto-Reply is paused.</strong> Incoming messages are still recorded in your Live Inbox,
     but automatic replies won&apos;t be sent until you turn this switch ON and save.
@@ -187,8 +187,8 @@ const [mediaReply, setMediaReply] = useState("");
    display: "flex",
     flexDirection: "column",
     gap: "18px",
-    opacity: isActive ? 1 : 0.5,
-    pointerEvents: isActive ? "auto" : "none",
+    opacity: isDmEnable ? 1 : 0.5,
+    pointerEvents: isDmEnable ? "auto" : "none",
     transition: "opacity 0.2s ease",
   }}
 >

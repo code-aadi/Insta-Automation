@@ -93,7 +93,7 @@ async function requeue(job, runAt) {
 async function getAccount(botIgId) {
   const hit = credCache.get(botIgId);
   if (hit && Date.now() - hit.at < 60000) return hit;
-  const acc = await Account.findOne({ botIgId }).select("+accessToken").lean(); // settings.isActive hataya
+  const acc = await Account.findOne({ botIgId }).select("+accessToken").lean();
   if (!acc) return null;
   const entry = {
     at: Date.now(),

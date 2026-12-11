@@ -59,7 +59,7 @@ const accountSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // Instagram Graph API Token (Encrypted save hoga)
+   
     accessToken: {
       type: String,
       required: true,
@@ -67,13 +67,13 @@ const accountSchema = new mongoose.Schema(
     },
     tokenExpiresAt: Date,
 
-    // BYOK: Client ke AI providers & models (fallback order mein)
+   
     aiProviders: {
       type: [aiProviderSchema],
       default: [],
     },
 
-    // Client ki Business Details (AI / Hybrid mode ke liye)
+    
     businessInfo: {
       name: {
         type: String,
@@ -94,13 +94,13 @@ const accountSchema = new mongoose.Schema(
       },
     },
 
-    // Keyword -> Fixed Reply Rules (Rules / Hybrid mode ke liye)
+    
     keywordRules: {
       type: [keywordRuleSchema],
       default: [],
     },
 
-    // Client-wise Bot Settings
+    
     settings: {
       isDmEnable: {
         type: Boolean,

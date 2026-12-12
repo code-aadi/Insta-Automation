@@ -26,7 +26,6 @@ export const receiveWebhook = async (req, res) => {
   if (!body || body.object !== "instagram") return;
 
   for (const entry of body.entry || []) {
-    console.log("ye entry hai", entry)
     const entryBotId = entry.id;
     // ---------- COMMENTS (entry.changes, NOT entry.messaging) ----------
     for (const change of entry.changes || []) {
@@ -39,8 +38,6 @@ export const receiveWebhook = async (req, res) => {
     // ---------- MESSAGING ----------
     for (const event of entry.messaging || []) {
       const timeStamp = event.timestamp || Date.now();
-console.log(event)
-   await getUser(event.senderId, event.recepeintId)
       // Button tap
       if (event.postback) {
         const botIgId = event.recipient?.id || entryBotId;
@@ -101,9 +98,3 @@ console.log(event)
   }
 };
 
-
-async function getUser(senderId, recepeintId){
-const user = await User.find({instagramId : senderId}).select("username")
-const account = await Account.find({botIgId : recepeintId}).select("username")
-console.log("sender :", user, "\n" ,"receipent :", account)
-}

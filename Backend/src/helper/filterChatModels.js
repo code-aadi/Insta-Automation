@@ -1,6 +1,6 @@
 // Sabhi providers ke non-chat models (Audio, Image, Video, Embedding, Guard/Safety) ko hatane ke liye
 const NON_CHAT_REGEX =
-  /embed|embedding|whisper|tts|orpheus|playai|dall-e|imagen|veo|sora|flux|stable-diffusion|midjourney|-image|nano-banana|lyria|genie|moderation|guard|shield|safeguard|audio|transcribe|speech|realtime|-live|translate|aqa|babbage|davinci|computer-use|robotics|deep-research|antigravity|decision/i;
+  /embed|embedding|whisper|tts|orpheus|playai|dall-e|imagen|veo|sora|flux|stable-diffusion|midjourney|-image|nano-banana|lyria|genie|moderation|guard|shield|safeguard|audio|transcribe|speech|realtime|-live|translate|aqa|babbage|davinci|computer-use|robotics|deep-research|antigravity|decision|muse|ember/i;
 
 export function filterChatModels(apiResponse) {
   // OpenAI, Groq, OpenRouter, aur Gemini sabhi 'data' array bhejte hain

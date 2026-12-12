@@ -55,7 +55,7 @@ export async function handleIncomingMessage(
     .lean();
 
   if (!account) return;
-if (account.isDmEnable === false) {
+if (account.settings.isDmEnable === false) {
     console.log(`[DM] ⏸️ Ignored: Global DM automation is OFF for bot ${botIgId}`);
     return; 
   }
@@ -92,8 +92,6 @@ if (account.isDmEnable === false) {
   // 2. Lead ensure (naya ho toh profile bhi)
   await ensureLead(botIgId, senderId, messageDate, accessToken);
 
-  // 3. Bot paused -> record ho gaya, ab reply nahi
-  if (!account.settings?.isDmEnable) return;
 
   // 4. Rate limit
   const key = `${botIgId}_${senderId}`;
@@ -426,18 +424,31 @@ async function processReply(botIgId, senderId, conversationId) {
           });
 
           if (aiResult.isFallback) {
-            const ok = await handleAiFallback();
-            if (!ok) return;
-          } else {
-            reply = aiResult.text;
-            replySource = "ai";
-            aiMeta = {
-              model: aiResult.modelUsed,
-              promptTokens: aiResult.usage?.promptTokens || 0,
-              completionTokens: aiResult.usage?.completionTokens || 0,
-              totalTokens: aiResult.usage?.totalTokens || 0,
-            };
-          }
+  const ok = await handleAiFallback();
+  if (!ok) return;
+} else {
+  reply = aiResult.text;
+  replySource = "ai";
+  
+ 
+  aiMeta = {
+    
+    provider: aiResult.modelUsed ? aiResult.modelUsed.split(" ")[0] : null,
+    
+    model: aiResult.modelUsed,
+    promptTokens: aiResult.usage?.promptTokens || 0,
+    completionTokens: aiResult.usage?.completionTokens || 0,
+    totalTokens: aiResult.usage?.totalTokens || 0,
+    
+    
+    isFallback: aiResult.isFallback,
+    
+    
+    totalLatencyMs: aiResult.attempts?.reduce((sum, a) => sum + (a.latencyMs || 0), 0) || 0,
+    
+    attempts: aiResult.attempts || [],
+  };
+}
         } catch (error) {
           console.error("AI reply error:", error);
           const ok = await handleAiFallback();

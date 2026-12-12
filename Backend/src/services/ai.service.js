@@ -5,6 +5,10 @@ import { filterChatModels } from "../helper/filterChatModels.js";
 const DEFAULT_FALLBACK_MESSAGE =
   "Thanks for your message! Hum jaldi aapko reply karenge.";
 
+// 🆕 Ye regex file ke TOP par add karo (getReply se pehle)
+const LEAKED_THINKING_REGEX =
+  /^\s*(here'?s a thinking process|thinking process:|let me (think|analyze|reason)|\*\*analyze|\d+\.\s+\*\*analyze)/i;
+
 export const KNOWN_PROVIDERS = {
   groq: {
     baseURL: "https://api.groq.com/openai/v1",
@@ -70,7 +74,7 @@ function buildPipeline(aiProviders = []) {
 
     for (const model of models) {
       pipeline.push({
-         key: `${baseURL}:${model}`,
+        key: `${baseURL}:${model}`,
         name: `${providerKey || "custom"} (${model})`,
         client,
         model,
@@ -93,18 +97,17 @@ const buildMessages = ({ history = [], userDetails, businessInfo }) => {
   ];
 };
 
-// ---------- Circuit Breaker: fail hue models ko kuch der skip karo ----------
-const modelHealth = new Map(); // key → { until, status }
+const modelHealth = new Map();
 
 const COOLDOWN_BY_STATUS = {
-  404: 60 * 60 * 1000, // model deprecated/gone → 1 ghanta
-  400: 30 * 60 * 1000, // bad request / unsupported param → 30 min
-  401: 30 * 60 * 1000, // invalid key → 30 min
-  403: 30 * 60 * 1000, // permission denied → 30 min
-  429: 60 * 1000,      // rate limit → 1 min
-  500: 60 * 1000,      // server error → 1 min
+  404: 60 * 60 * 1000,
+  400: 30 * 60 * 1000,
+  401: 30 * 60 * 1000,
+  403: 30 * 60 * 1000,
+  429: 60 * 1000,
+  500: 60 * 1000,
   502: 60 * 1000,
-  503: 2 * 60 * 1000,  // high traffic / overloaded → 2 min
+  503: 2 * 60 * 1000,
   504: 60 * 1000,
 };
 
@@ -119,7 +122,7 @@ function isModelCooling(key) {
 }
 
 function markModelFailed(key, status) {
-  const ms = COOLDOWN_BY_STATUS[status] || 0; // network/timeout → cooldown nahi
+  const ms = COOLDOWN_BY_STATUS[status] || 0;
   if (!ms) return;
   modelHealth.set(key, { until: Date.now() + ms, status });
 }
@@ -128,7 +131,6 @@ function markModelHealthy(key) {
   modelHealth.delete(key);
 }
 
-// Expired records saaf karo (memory leak na ho)
 setInterval(() => {
   const now = Date.now();
   for (const [k, rec] of modelHealth) {
@@ -136,7 +138,24 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000).unref();
 
+// Empty reply tracker
+const emptyReplyCount = new Map();
 
+function markEmptyReply(key) {
+  const count = (emptyReplyCount.get(key) || 0) + 1;
+  emptyReplyCount.set(key, count);
+  if (count >= 3) {
+    modelHealth.set(key, { until: Date.now() + 5 * 60 * 1000, status: "EMPTY" });
+    console.log(`[AI] Model ${key} marked unhealthy: 3 consecutive empty replies`);
+  }
+}
+
+function markReplyHealthy(key) {
+  emptyReplyCount.delete(key);
+  modelHealth.delete(key);
+}
+
+// ✅ UPDATED getReply FUNCTION
 export const getReply = async ({
   history,
   userDetails,
@@ -145,24 +164,23 @@ export const getReply = async ({
   fallbackMessage = DEFAULT_FALLBACK_MESSAGE,
 }) => {
   const pipeline = buildPipeline(aiProviders);
+  const attempts = [];
 
   if (pipeline.length === 0) {
     console.warn("[AI] No active AI providers/models configured for this account.");
-    return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true };
+    return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts: [] };
   }
 
   const messages = buildMessages({ history, userDetails, businessInfo });
 
   if (messages.length <= 1) {
-    return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true };
+    return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts: [] };
   }
 
-  // Cooldown wale models skip karo
   const available = pipeline.filter((entry) => !isModelCooling(entry.key));
   const candidates = available.length > 0 ? available : pipeline;
 
   if (available.length === 0) {
-    // Sab cooling mein hain -> chup rehne se better hai try kar lena
     console.warn("[AI] All models in cooldown — trying anyway");
   } else if (available.length < pipeline.length) {
     console.log(
@@ -179,43 +197,81 @@ export const getReply = async ({
         messages,
         max_tokens: 500,
         temperature: 0.8,
+        // 🆕 reasoning models ka chain-of-thought content mein leak na ho
+        reasoning: { exclude: true },
         ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
       });
 
-      const reply = res.choices?.[0]?.message?.content?.trim();
+      const choice = res.choices?.[0];
+      const finishReason = choice?.finish_reason;
+      
+      // 🆕 sirf content use karo, reasoning field ko kabhi reply mat banao
+      let reply = choice?.message?.content?.trim();
+      const latencyMs = Date.now() - start;
 
-      if (reply) {
-        markModelHealthy(key); // kaam kar gaya -> notebook se naam hatao
-
-        const promptTokens = res.usage?.prompt_tokens || 0;
-        const completionTokens = res.usage?.completion_tokens || 0;
-        const totalTokens =
-          res.usage?.total_tokens ?? promptTokens + completionTokens;
-
-        console.log(
-          `[AI] Success from ${name} | tokens: in=${promptTokens}, out=${completionTokens}`
-        );
-
-        return {
-          text: reply,
-          modelUsed: name,
-          usage: { promptTokens, completionTokens, totalTokens },
-          isFallback: false,
-        };
+      // 🆕 Safety guard: agar model ne thinking process content mein daal diya
+      if (reply && LEAKED_THINKING_REGEX.test(reply)) {
+        console.warn(`[AI] ${name} leaked reasoning into content — discarding`);
+        attempts.push({
+          model: name,
+          status: "empty",
+          latencyMs,
+          reason: "Leaked reasoning in content",
+        });
+        markEmptyReply(key);
+        continue;
       }
 
-      console.warn(`[AI] ${name} gave empty reply, trying next...`);
+      if (!reply) {
+        console.warn(
+          `[AI] ${name} gave empty reply | finish_reason: ${finishReason} | raw:`,
+          JSON.stringify(choice?.message)?.slice(0, 400)
+        );
+        attempts.push({ model: name, status: "empty", latencyMs, reason: "Empty response" });
+        markEmptyReply(key);
+        continue;
+      }
+
+      // ✅ Success — sab counters reset
+      markReplyHealthy(key);
+      markModelHealthy(key);
+
+      const usage = {
+        promptTokens: res.usage?.prompt_tokens || 0,
+        completionTokens: res.usage?.completion_tokens || 0,
+        totalTokens: res.usage?.total_tokens ?? promptTokens + completionTokens,
+      };
+
+      attempts.push({ model: name, status: "success", latencyMs, tokens: usage.totalTokens });
+
+      console.log(
+        `[AI] Success from ${name} | tokens: in=${promptTokens}, out=${completionTokens}`
+      );
+
+      return {
+        text: reply,
+        modelUsed: name,
+        usage,
+        isFallback: false,
+        attempts,
+      };
     } catch (err) {
-      markModelFailed(key, err.status); // fail -> notebook mein likh do
+      const latencyMs = Date.now() - start;
+      attempts.push({
+        model: name,
+        status: "failed",
+        latencyMs,
+        reason: err.status ? `HTTP ${err.status}` : (err.message || "Network error"),
+        code: err.status || null,
+      });
+      markModelFailed(key, err.status);
       console.error(`[AI] ${name} failed:`, err.status || "", err.message);
     }
   }
 
-  return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true };
+  // Sab fail ho gaye
+  return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts };
 };
-
-
-
 
 export const fetchProviderModels = async ({ provider, baseURL, apiKey }) => {
   const url =
@@ -227,7 +283,6 @@ export const fetchProviderModels = async ({ provider, baseURL, apiKey }) => {
     signal: AbortSignal.timeout(15000),
   });
 
-  // HTML error page par .json() crash na ho
   let apiResponse;
   try {
     apiResponse = await response.json();
@@ -238,7 +293,6 @@ export const fetchProviderModels = async ({ provider, baseURL, apiKey }) => {
   }
 
   if (!response.ok) {
-    // 401/403 yahan khatam — controller tak status nahi jaayega (auto-logout trap)
     if (response.status === 401 || response.status === 403) {
       throw new Error("Invalid API key");
     }
@@ -254,4 +308,3 @@ export const fetchProviderModels = async ({ provider, baseURL, apiKey }) => {
 
   return filterChatModels(apiResponse);
 };
-

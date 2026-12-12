@@ -3,6 +3,7 @@ import { RefreshCw, Search } from "lucide-react";
 import DashboardLayout from "../components/DashboardLayout.jsx";
 import { apiFetch } from "../lib/api.js";
 import { useApp } from "../context/AppContext.jsx";
+import MsgMeta from "../components/msgMeta.jsx";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function getInitials(user) {
@@ -391,26 +392,7 @@ export default function InboxPage() {
             </div>
           )}
         </div>
-       <span className="chat-msg-meta">
-  {isIncoming ? (
-    `User · ${formatMessageTime(msg.timestamp)}`
-  ) : (
-    <>
-      {msg.replySource === "manual" ? "You" : "Bot"} ({msg.status})
-      {msg.replySource === "rule" && " · ⚡ Keyword Rule"}
-      {msg.replySource === "fallback" && " · Fallback"}
-      {msg.replySource === "system" && " · ⚙️ System"}
-      {msg.replySource === "manual" && " · 👤 Manual Reply"}
-      {msg.replySource === "ai" && msg.aiMeta?.model && (
-        <>
-          {` · 🤖 ${msg.aiMeta.model}`}
-          {` · ${msg.aiMeta.totalTokens} tokens (in: ${msg.aiMeta.promptTokens}, out: ${msg.aiMeta.completionTokens})`}
-        </>
-      )}
-      {` · ${formatMessageTime(msg.timestamp)}`}
-    </>
-  )}
-</span>
+     <MsgMeta msg={msg} isIncoming={isIncoming} formatMessageTime={formatMessageTime} />
       </div>
     </Fragment>
   );

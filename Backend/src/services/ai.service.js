@@ -141,12 +141,15 @@ setInterval(() => {
 // Empty reply tracker
 const emptyReplyCount = new Map();
 
+
 function markEmptyReply(key) {
   const count = (emptyReplyCount.get(key) || 0) + 1;
-  emptyReplyCount.set(key, count);
   if (count >= 3) {
+    emptyReplyCount.delete(key); // Cooldown lagne par counter reset
     modelHealth.set(key, { until: Date.now() + 5 * 60 * 1000, status: "EMPTY" });
     console.log(`[AI] Model ${key} marked unhealthy: 3 consecutive empty replies`);
+  } else {
+    emptyReplyCount.set(key, count);
   }
 }
 
@@ -155,7 +158,17 @@ function markReplyHealthy(key) {
   modelHealth.delete(key);
 }
 
-// ✅ UPDATED getReply FUNCTION
+function sanitizeForInstagram(text = "") {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, "$1")       // **bold** -> bold
+    .replace(/\*(.*?)\*/g, "$1")           // *italic* -> italic
+    .replace(/__(.*?)__/g, "$1")           // __underline__ -> underline
+    .replace(/^#{1,6}\s+/gm, "")           // # Heading -> Heading
+    .replace(/^\s*[-*•]\s+/gm, "")         // - bullet -> plain line
+    .replace(/\n{3,}/g, "\n\n")            // extra blank lines hatao
+    .trim();
+}
+
 export const getReply = async ({
   history,
   userDetails,
@@ -189,27 +202,31 @@ export const getReply = async ({
   }
 
   for (const { name, client, model, key } of candidates) {
+    const start = Date.now();
     try {
       console.log(`[AI] Trying ${name}...`);
 
+      const isOpenRouter = client.baseURL?.includes("openrouter.ai");
+const isReasoningModel = /gpt-oss|qwen3|o1|o3|deepseek-r1/i.test(model);
+const maxTokens = isReasoningModel ? 450 : 220;
       const res = await client.chat.completions.create({
         model,
         messages,
-        max_tokens: 500,
-        temperature: 0.8,
-        // 🆕 reasoning models ka chain-of-thought content mein leak na ho
-        reasoning: { exclude: true },
+        max_tokens: maxTokens,
+        temperature: 0.65,
+        ...(isOpenRouter ? { reasoning: { exclude: true } } : {}),
         ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
       });
 
       const choice = res.choices?.[0];
       const finishReason = choice?.finish_reason;
-      
-      // 🆕 sirf content use karo, reasoning field ko kabhi reply mat banao
-      let reply = choice?.message?.content?.trim();
+      const rawContent = choice?.message?.content || "";
       const latencyMs = Date.now() - start;
 
-      // 🆕 Safety guard: agar model ne thinking process content mein daal diya
+      // 🆕 <think>...</think> tags (jaise Qwen models bhejte hain) ko strip karein
+      let reply = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+    reply = sanitizeForInstagram(reply)
+      // Safety guard: agar model ne bina tags ke thinking process content mein daal diya
       if (reply && LEAKED_THINKING_REGEX.test(reply)) {
         console.warn(`[AI] ${name} leaked reasoning into content — discarding`);
         attempts.push({
@@ -236,9 +253,12 @@ export const getReply = async ({
       markReplyHealthy(key);
       markModelHealthy(key);
 
+      const promptTokens = res.usage?.prompt_tokens || 0;
+      const completionTokens = res.usage?.completion_tokens || 0;
+
       const usage = {
-        promptTokens: res.usage?.prompt_tokens || 0,
-        completionTokens: res.usage?.completion_tokens || 0,
+        promptTokens,
+        completionTokens,
         totalTokens: res.usage?.total_tokens ?? promptTokens + completionTokens,
       };
 
@@ -272,6 +292,9 @@ export const getReply = async ({
   // Sab fail ho gaye
   return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts };
 };
+
+
+
 
 export const fetchProviderModels = async ({ provider, baseURL, apiKey }) => {
   const url =

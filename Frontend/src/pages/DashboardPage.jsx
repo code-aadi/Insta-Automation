@@ -215,7 +215,7 @@ const [mediaReply, setMediaReply] = useState("");
 
           <div className="field-group">
             <RangeSlider label="Message Batching Wait" value={replyDelaySeconds}
-              min={0} max={15} unit="sec" onChange={setReplyDelaySeconds} />
+              min={1} max={15} unit="sec" onChange={setReplyDelaySeconds} />
             <span className="field-hint">
               {replyDelaySeconds === 0
                 ? "No wait. Each message may get its own reply. 2-3 sec is recommended."

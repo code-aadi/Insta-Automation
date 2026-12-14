@@ -386,8 +386,8 @@ async function processReply(botIgId, senderId, conversationId) {
         }
 
         const filteredUserDetails = {
-          name: userDetails?.name || userDetails?.username || "friend",
-          username: userDetails?.username,
+          name: userDetails?.name || userDetails?.username || null,
+          username: userDetails?.username || null
         };
 
         const aiProviders = (account.aiProviders || [])

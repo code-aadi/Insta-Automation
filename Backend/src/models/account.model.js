@@ -75,24 +75,40 @@ const accountSchema = new mongoose.Schema(
 
     
     businessInfo: {
-      name: {
-        type: String,
-        required: true,
-        trim: true,
-      },
-      description: {
-        type: String,
-        default: "",
-      },
-      customInstructions: {
-        type: String,
-        default: "",
-      },
-      customSystemPrompt: {
-        type: String,
-        default: "",
-      },
+  name: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  tone: {
+    type: String,
+    enum: ["casual", "friendly", "professional"],
+    default: "friendly",
+  },
+  description: {
+    type: String,
+    default: "",
+  },
+  contactInfo: {
+    phone: { type: String, default: "", trim: true },
+    website: { type: String, default: "", trim: true },
+    location: { type: String, default: "", trim: true },
+  },
+  faqs: [
+    {
+      question: { type: String, trim: true },
+      answer: { type: String, trim: true },
     },
+  ],
+  customInstructions: {
+    type: String,
+    default: "",
+  },
+  customSystemPrompt: {
+    type: String,
+    default: "",
+  },
+},
 
     
     keywordRules: {

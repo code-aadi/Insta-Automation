@@ -159,14 +159,30 @@ function markReplyHealthy(key) {
 }
 
 function sanitizeForInstagram(text = "") {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, "$1")       // **bold** -> bold
-    .replace(/\*(.*?)\*/g, "$1")           // *italic* -> italic
-    .replace(/__(.*?)__/g, "$1")           // __underline__ -> underline
-    .replace(/^#{1,6}\s+/gm, "")           // # Heading -> Heading
-    .replace(/^\s*[-*•]\s+/gm, "")         // - bullet -> plain line
-    .replace(/\n{3,}/g, "\n\n")            // extra blank lines hatao
+  let cleaned = text
+    .replace(/[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF]+/g, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*•]\s+/gm, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("“") && cleaned.endsWith("”"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  const quoteCount = (cleaned.match(/["“”]/g) || []).length;
+  if (quoteCount % 2 !== 0) {
+    cleaned = cleaned.replace(/^["“]+|["”]+$/g, "").trim();
+  }
+
+  return cleaned;
 }
 
 export const getReply = async ({
@@ -207,15 +223,19 @@ export const getReply = async ({
       console.log(`[AI] Trying ${name}...`);
 
       const isOpenRouter = client.baseURL?.includes("openrouter.ai");
-const isReasoningModel = /gpt-oss|qwen3|o1|o3|deepseek-r1/i.test(model);
-const maxTokens = isReasoningModel ? 450 : 220;
+      const isReasoningModel =
+        /gpt-oss|qwen3|o1|o3|deepseek-r1|gemini-2\.5|gemini-3/i.test(model);
+      const supportsReasoningEffort =
+        /gpt-oss|gemini-2\.5|gemini-3/i.test(model);
+      const maxTokens = isReasoningModel ? 650 : 220;
+
       const res = await client.chat.completions.create({
         model,
         messages,
         max_tokens: maxTokens,
         temperature: 0.65,
         ...(isOpenRouter ? { reasoning: { exclude: true } } : {}),
-        ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+        ...(supportsReasoningEffort ? { reasoning_effort: "low" } : {}),
       });
 
       const choice = res.choices?.[0];
@@ -223,10 +243,9 @@ const maxTokens = isReasoningModel ? 450 : 220;
       const rawContent = choice?.message?.content || "";
       const latencyMs = Date.now() - start;
 
-      // 🆕 <think>...</think> tags (jaise Qwen models bhejte hain) ko strip karein
       let reply = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-    reply = sanitizeForInstagram(reply)
-      // Safety guard: agar model ne bina tags ke thinking process content mein daal diya
+      reply = sanitizeForInstagram(reply);
+
       if (reply && LEAKED_THINKING_REGEX.test(reply)) {
         console.warn(`[AI] ${name} leaked reasoning into content — discarding`);
         attempts.push({
@@ -249,7 +268,6 @@ const maxTokens = isReasoningModel ? 450 : 220;
         continue;
       }
 
-      // ✅ Success — sab counters reset
       markReplyHealthy(key);
       markModelHealthy(key);
 
@@ -289,7 +307,6 @@ const maxTokens = isReasoningModel ? 450 : 220;
     }
   }
 
-  // Sab fail ho gaye
   return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts };
 };
 

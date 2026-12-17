@@ -2,6 +2,11 @@
 const NON_CHAT_REGEX =
   /embed|embedding|whisper|tts|orpheus|playai|dall-e|imagen|veo|sora|flux|stable-diffusion|midjourney|-image|nano-banana|lyria|genie|moderation|guard|shield|safeguard|audio|transcribe|speech|realtime|-live|translate|aqa|babbage|davinci|computer-use|robotics|deep-research|antigravity|decision|muse|ember/i;
 
+// Slow / heavy pure-reasoning models (Instagram DM ke liye overkill hain)
+// Note: Hybrid models (gemini-2.5, gemini-3, gpt-oss, qwen3) allow rahenge
+const HEAVY_REASONING_REGEX =
+  /(^|\/|-)(o1|o3|qwq|deepseek-r1)|thinking|reasoner/i;
+
 export function filterChatModels(apiResponse) {
   // OpenAI, Groq, OpenRouter, aur Gemini sabhi 'data' array bhejte hain
   const modelsList = Array.isArray(apiResponse)
@@ -30,8 +35,8 @@ export function filterChatModels(apiResponse) {
         return false;
       }
 
-      // 3. Universal Regex Check (Groq, OpenAI, Gemini, DeepSeek, Custom sabke liye)
-      if (NON_CHAT_REGEX.test(id)) {
+      // 3. Universal Regex Check (Non-chat + Heavy reasoning models hatao)
+      if (NON_CHAT_REGEX.test(id) || HEAVY_REASONING_REGEX.test(id)) {
         return false;
       }
 

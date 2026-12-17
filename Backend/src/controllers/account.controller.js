@@ -41,9 +41,20 @@ export const getMyAccount = async (req, res) => {
 };
 
 // 2. Business Info update karo
+const VALID_TONES = ["casual", "friendly", "professional"];
+
 export const updateBusinessInfo = async (req, res) => {
   try {
-    const { name, description, customInstructions, customSystemPrompt } = req.body;
+    const {
+      name,
+      tone,
+      description,
+      contactInfo,
+      faqs,
+      customInstructions,
+      customSystemPrompt,
+    } = req.body;
+
     const updates = {};
 
     if (name !== undefined) {
@@ -52,9 +63,50 @@ export const updateBusinessInfo = async (req, res) => {
       }
       updates["businessInfo.name"] = String(name).trim();
     }
-    if (description !== undefined) updates["businessInfo.description"] = description;
-    if (customInstructions !== undefined) updates["businessInfo.customInstructions"] = customInstructions;
-    if (customSystemPrompt !== undefined) updates["businessInfo.customSystemPrompt"] = customSystemPrompt;
+
+    if (tone !== undefined) {
+      if (!VALID_TONES.includes(tone)) {
+        return res.status(400).json({ error: "Invalid tone value" });
+      }
+      updates["businessInfo.tone"] = tone;
+    }
+
+    if (description !== undefined) {
+      updates["businessInfo.description"] = String(description);
+    }
+
+    if (contactInfo !== undefined && typeof contactInfo === "object" && contactInfo !== null) {
+      if (contactInfo.phone !== undefined) {
+        updates["businessInfo.contactInfo.phone"] = String(contactInfo.phone).trim();
+      }
+      if (contactInfo.website !== undefined) {
+        updates["businessInfo.contactInfo.website"] = String(contactInfo.website).trim();
+      }
+      if (contactInfo.location !== undefined) {
+        updates["businessInfo.contactInfo.location"] = String(contactInfo.location).trim();
+      }
+    }
+
+    if (faqs !== undefined) {
+      if (!Array.isArray(faqs)) {
+        return res.status(400).json({ error: "FAQs must be an array" });
+      }
+      updates["businessInfo.faqs"] = faqs
+        .map((f) => ({
+          question: String(f?.question || "").trim(),
+          answer: String(f?.answer || "").trim(),
+        }))
+        .filter((f) => f.question && f.answer)
+        .slice(0, 25);
+    }
+
+    if (customInstructions !== undefined) {
+      updates["businessInfo.customInstructions"] = String(customInstructions);
+    }
+
+    if (customSystemPrompt !== undefined) {
+      updates["businessInfo.customSystemPrompt"] = String(customSystemPrompt);
+    }
 
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ error: "No valid fields to update" });

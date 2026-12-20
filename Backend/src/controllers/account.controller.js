@@ -542,11 +542,17 @@ export const reorderAiProviders = async (req, res) => {
 export const toggleLeadBot = async (req, res) => {
   try {
     const { instagramId } = req.params;
-    const { botEnabled } = req.body;
+    const enabled = Boolean(req.body.botEnabled);
+
+    const updateFields = {
+      botEnabled: enabled,
+      // Jab owner manually ON ya OFF kare, toh purana auto-pause timer clear kar dein
+      pausedUntil: null,
+    };
 
     const lead = await User.findOneAndUpdate(
       { botIgId: req.botIgId, instagramId },
-      { $set: { botEnabled: Boolean(botEnabled) } },
+      { $set: updateFields },
       { new: true }
     ).lean();
 
@@ -556,3 +562,4 @@ export const toggleLeadBot = async (req, res) => {
     return res.status(400).json({ error: error.message });
   }
 };
+

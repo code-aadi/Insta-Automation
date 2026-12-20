@@ -15,6 +15,7 @@ import { scheduleReply } from "../helper/scheduleReply.js";
 import { checkRateLimit } from "../helper/checkRateLimit.js";
 import { decrypt } from "../helper/crypto.js";
 import { matchKeywordRule } from "../helper/matchKeywordRule.js";
+import { isBotMid } from "../helper/manualReplyMemory.js";
 
 const fallbackCooldown = new Map(); 
 const FALLBACK_COOLDOWN_MS = 60 * 60 * 1000; 
@@ -320,9 +321,24 @@ async function processReply(botIgId, senderId, conversationId) {
 
     if (!account || !account.settings?.isDmEnable) return;
  const leadState = await User.findOne({ botIgId, instagramId: senderId })
-      .select("botEnabled")
+      .select("botEnabled pausedUntil")
       .lean();
-    if (leadState?.botEnabled === false) return;
+      const isAutoPaused =
+  leadState?.pausedUntil && new Date(leadState.pausedUntil) > new Date();
+
+    if (leadState?.botEnabled === false || isAutoPaused) {
+       console.log(
+    `[DM] ⏸️ Bot paused for user ${senderId}` +
+    (isAutoPaused ? ` until ${new Date(leadState.pausedUntil).toLocaleTimeString()}` : " (Manual OFF)")
+  );
+  return;
+    }
+    if (leadState?.pausedUntil) {
+  User.updateOne(
+    { botIgId, instagramId: senderId },
+    { $set: { pausedUntil: null } }
+  ).catch(() => {});
+}
 
     credentials = {
       botIgId,
@@ -640,8 +656,14 @@ export async function handleEchoMessage(
   messageId,
   messageTimeStamp
 ) {
-  const account = await Account.findOne({ botIgId }).select("_id").lean();
+  // 1. Account ke saath settings bhi fetch kar lein (ek hi DB query me kaam ho jayega)
+  const account = await Account.findOne({ botIgId })
+    .select("_id settings.autoPauseOnOwnerReply settings.autoPauseHours")
+    .lean();
   if (!account) return;
+
+  // 2. Check karein ki ye bot ka message tha ya manual
+  const sentByBot = isBotMid(messageId);
 
   const text = message?.text || "";
   const attachmentType = message?.attachments?.[0]?.type;
@@ -677,7 +699,7 @@ export async function handleEchoMessage(
       direction: "outgoing",
       messageType: attachmentType || "text",
       status: "sent",
-      replySource: "manual",
+      replySource: sentByBot ? "system" : "manual", // Agar galti se yahan aaye toh sahi source save hoga
       timestamp: messageDate,
     });
   } catch (error) {
@@ -686,12 +708,25 @@ export async function handleEchoMessage(
     return;
   }
 
-  // Lead ko inbox mein top par le aao
+  // 3. Lead update + Auto-Pause (Sirf tab jab reply Bot ne NAHI, Owner ne manual bheja ho)
+  const userUpdate = { lastMessageAt: messageDate };
+
+ if (!sentByBot && account.settings?.autoPauseOnOwnerReply !== false) {
+  const existingUser = await User.findOne({ botIgId, instagramId: userId })
+    .select("botEnabled")
+    .lean();
+
+  if (existingUser?.botEnabled !== false) {
+    const hours = account.settings?.autoPauseHours || 1;
+    userUpdate.pausedUntil = new Date(Date.now() + hours * 60 * 60 * 1000);
+  }
+}
+
   try {
     await User.findOneAndUpdate(
       { botIgId, instagramId: userId },
       {
-        $set: { lastMessageAt: messageDate },
+        $set: userUpdate,
         $setOnInsert: { firstMessageAt: messageDate },
       },
       { upsert: true, new: true, runValidators: true }
@@ -699,6 +734,5 @@ export async function handleEchoMessage(
   } catch (error) {
     console.error("Echo lead update error:", error.message);
   }
-
-  console.log("[Echo] Manual reply recorded");
+  console.log(sentByBot ? "[Echo] Bot reply synced" : "[Echo] Manual reply recorded & auto-pause checked");
 }

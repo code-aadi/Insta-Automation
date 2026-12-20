@@ -1,4 +1,5 @@
 import { config } from "../config/env.js";
+import { rememberBotMid } from "../helper/manualReplyMemory.js";
 
 async function instagramRequest({ botIgId, accessToken }, body) {
   const apiUrl = `https://graph.instagram.com/${config.apiVersion}/${botIgId}/messages`;
@@ -40,7 +41,10 @@ async function instagramRequest({ botIgId, accessToken }, body) {
     console.error("Instagram API Error:", data);
     throw error;
   }
-
+if (data.message_id) {
+  rememberBotMid(data.message_id);
+  console.log("api se messsaage gaya", data.message_id)
+}
   return data;
 }
 

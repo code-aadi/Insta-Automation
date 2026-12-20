@@ -19,6 +19,7 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    pausedUntil : {type : Date, default : null},
     firstMessageAt: Date,
     lastMessageAt: Date,
   lastFollowReminderAt: Date,

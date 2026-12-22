@@ -139,7 +139,9 @@ export const updateSettings = async (req, res) => {
       storyMentionReply, 
         mediaReply,  
       followReminderCooldownHours,
-      followButtons
+      followButtons,
+      autoPauseHours, 
+      autoPauseOnOwnerReply
     } = req.body;
 
     const updates = {};
@@ -154,6 +156,21 @@ export const updateSettings = async (req, res) => {
     return res.status(400).json({ error: "replyDelaySeconds must be a valid number" });
   }
   updates["settings.replyDelaySeconds"] = parsed;
+}
+if (autoPauseOnOwnerReply !== undefined) {
+  updates["settings.autoPauseOnOwnerReply"] = Boolean(autoPauseOnOwnerReply);
+}
+
+
+if (autoPauseHours !== undefined) {
+  const hours = Number(autoPauseHours);
+
+  if (!Number.isInteger(hours) || hours < 1 || hours > 24) {
+    return res.status(400).json({
+      error: "autoPauseHours must be a whole number between 1 and 24.",
+    });
+  }
+  updates["settings.autoPauseHours"] = hours;
 }
 
 if (followReminderCooldownHours !== undefined) {
@@ -190,7 +207,7 @@ if (mediaReply !== undefined) updates["settings.mediaReply"] = String(mediaReply
       { $set: updates },
       { new: true, runValidators: true }
     ).select("+aiProviders.apiKey");
-
+console.log(account)
     return res.json({ account: sanitizeAccount(account) });
   } catch (error) {
     console.error("updateSettings Error:", error.message);

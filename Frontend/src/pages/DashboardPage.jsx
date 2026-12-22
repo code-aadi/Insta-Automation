@@ -24,10 +24,12 @@ export default function DashboardPage() {
   const [followButtons, setFollowButtons] = useState([]);
   const [followReminderCooldownHours, setFollowReminderCooldownHours] = useState(24);
   const [noMatchReply, setNoMatchReply] = useState("");
+  const [autoPauseOnOwnerReply, setAutoPauseOnOwnerReply] = useState(true);
+  const [autoPauseHours, setAutoPauseHours] = useState(1)
   const [fallbackMessage, setFallbackMessage] = useState("");
 const [storyMentionReply, setStoryMentionReply] = useState("");
 const [mediaReply, setMediaReply] = useState("");
-
+console.log(account.settings)
   useEffect(() => {
     if (!account?.settings) return;
     setReplyDelaySeconds(account.settings.replyDelaySeconds ?? 3);
@@ -41,6 +43,8 @@ const [mediaReply, setMediaReply] = useState("");
     setFollowReminderCooldownHours(account.settings.followReminderCooldownHours ?? 24);
     setNoMatchReply(account.settings.noMatchReply || "");
     setFallbackMessage(account.settings.fallbackMessage || "");
+    setAutoPauseHours(account.settings.autoPauseHours || 1) 
+    setAutoPauseOnOwnerReply(account.settings.autoPauseOnOwnerReply ?? true)
   }, [account]);
 
   const activeRulesCount = account?.keywordRules?.filter((r) => r.isActive !== false).length || 0;
@@ -74,7 +78,7 @@ const [mediaReply, setMediaReply] = useState("");
     try {
       await updateSettings({
         isDmEnable, botMode, requireFollow, followMessage, followButtons,
-        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds,
+        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds, autoPauseHours, autoPauseOnOwnerReply
       });
     } finally { setSaving(false); }
   };
@@ -235,6 +239,25 @@ const [mediaReply, setMediaReply] = useState("");
               <span className="switch-thumb" />
             </button>
           </div>
+          <div className="toggle-setting-row">
+            <div>
+              <div className="field-label">Auto-Pause When You Reply Manually</div>
+              <div className="field-hint">Pauses bot replies for a user when you message them directly from Instagram</div>
+            </div>
+            <button type="button" role="switch" aria-checked={autoPauseOnOwnerReply}
+              className={`switch-btn ${autoPauseOnOwnerReply ? "is-on" : ""}`}
+              onClick={() => setAutoPauseOnOwnerReply((p) => !p)}>
+              <span className="switch-thumb" />
+            </button>
+          </div>
+{autoPauseOnOwnerReply && (
+  <div className="feild-group">
+  <RangeSlider label="Auto Pause On Owner Reply" min={1} max={24} step={1} unit="hour" value={autoPauseHours} onChange={setAutoPauseHours}/>
+ <span className="field-hint">
+                 Bot automatically resumes replying after this duration, or earlier if you turn it back on in Live Inbox.
+                </span>
+</div>
+)}
 
           {requireFollow && (
             <>

@@ -43,7 +43,6 @@ async function instagramRequest({ botIgId, accessToken }, body) {
   }
 if (data.message_id) {
   rememberBotMid(data.message_id);
-  console.log("api se messsaage gaya", data.message_id)
 }
   return data;
 }

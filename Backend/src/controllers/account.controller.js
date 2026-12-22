@@ -207,7 +207,6 @@ if (mediaReply !== undefined) updates["settings.mediaReply"] = String(mediaReply
       { $set: updates },
       { new: true, runValidators: true }
     ).select("+aiProviders.apiKey");
-console.log(account)
     return res.json({ account: sanitizeAccount(account) });
   } catch (error) {
     console.error("updateSettings Error:", error.message);

@@ -174,7 +174,7 @@ export default function InboxPage() {
   }, [leads, followTab, searchTerm]);
 
   const activeLead = leads.find((u) => u.instagramId === selectedId) || null;
-
+console.log(activeLead)
 
   const handleToggleUserBot = async () => {
   if (!activeLead || togglingBot) return;

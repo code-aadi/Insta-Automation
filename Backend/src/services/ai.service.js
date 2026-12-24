@@ -85,9 +85,9 @@ function buildPipeline(aiProviders = []) {
   return pipeline;
 }
 
-const buildMessages = ({ history = [], userDetails, businessInfo }) => {
+const buildMessages = ({ history = [], userDetails, businessInfo, naturalBubbles }) => {
   return [
-    { role: "system", content: buildSystemPrompt({ businessInfo, userDetails }) },
+    { role: "system", content: buildSystemPrompt({ businessInfo, userDetails, naturalBubbles }) },
     ...history
       .filter((message) => message.text)
       .map((message) => ({
@@ -191,6 +191,7 @@ export const getReply = async ({
   businessInfo,
   aiProviders = [],
   fallbackMessage = DEFAULT_FALLBACK_MESSAGE,
+  naturalBubbles = false,
 }) => {
   const pipeline = buildPipeline(aiProviders);
   const attempts = [];
@@ -200,7 +201,7 @@ export const getReply = async ({
     return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts: [] };
   }
 
-  const messages = buildMessages({ history, userDetails, businessInfo });
+  const messages = buildMessages({ history, userDetails, businessInfo , naturalBubbles});
 
   if (messages.length <= 1) {
     return { text: fallbackMessage, modelUsed: null, usage: null, isFallback: true, attempts: [] };

@@ -160,6 +160,10 @@ const accountSchema = new mongoose.Schema(
      min : 0,
      max : 15
    },
+   naturalBubbles: {
+  type: Boolean,
+  default: false,
+},
       followButtons: { type: [messageButtonSchema], default: [] },
       
    followReminderCooldownHours: {

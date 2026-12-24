@@ -35,7 +35,14 @@ const messageSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["received", "pending", "sent", "failed", "unknown"],
+     enum: [
+  "received",
+  "pending",
+  "sent",
+  "partial",
+  "failed",
+  "unknown"
+],
       default: "received",
     },
     timestamp: {

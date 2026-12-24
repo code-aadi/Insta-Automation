@@ -20,7 +20,7 @@ import { isBotMid } from "../helper/manualReplyMemory.js";
 const fallbackCooldown = new Map(); 
 const FALLBACK_COOLDOWN_MS = 60 * 60 * 1000; 
 const MAX_COOLDOWN_ENTRIES = 10000;
-
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function canSendFallback(botIgId, senderId) {
   const key = `${botIgId}:${senderId}`;
   const now = Date.now();
@@ -320,30 +320,24 @@ async function processReply(botIgId, senderId, conversationId) {
       .lean();
 
     if (!account || !account.settings?.isDmEnable) return;
- const leadState = await User.findOne({ botIgId, instagramId: senderId })
+    
+    const leadState = await User.findOne({ botIgId, instagramId: senderId })
       .select("botEnabled pausedUntil")
       .lean();
-      const isAutoPaused =
-  leadState?.pausedUntil && new Date(leadState.pausedUntil) > new Date();
+      
+    const isAutoPaused = leadState?.pausedUntil && new Date(leadState.pausedUntil) > new Date();
 
     if (leadState?.botEnabled === false || isAutoPaused) {
-       console.log(
-    `[DM] ⏸️ Bot paused for user ${senderId}` +
-    (isAutoPaused ? ` until ${new Date(leadState.pausedUntil).toLocaleTimeString()}` : " (Manual OFF)")
-  );
-  return;
+      console.log(`[DM] ⏸️ Bot paused for user ${senderId}` + 
+        (isAutoPaused ? ` until ${new Date(leadState.pausedUntil).toLocaleTimeString()}` : " (Manual OFF)"));
+      return;
     }
-    if (leadState?.pausedUntil) {
-  User.updateOne(
-    { botIgId, instagramId: senderId },
-    { $set: { pausedUntil: null } }
-  ).catch(() => {});
-}
 
-    credentials = {
-      botIgId,
-      accessToken: decrypt(account.accessToken),
-    };
+    if (leadState?.pausedUntil) {
+      User.updateOne({ botIgId, instagramId: senderId }, { $set: { pausedUntil: null } }).catch(() => {});
+    }
+
+    credentials = { botIgId, accessToken: decrypt(account.accessToken) };
 
     // ---------- 2. Chat history ----------
     let history = [];
@@ -353,28 +347,16 @@ async function processReply(botIgId, senderId, conversationId) {
       console.error("Error in getting conversation history:", error.message);
     }
 
-       // ---------- 3. User profile + FOLLOW GATE ----------
-    const userDetails = await refreshLeadProfile(
-      botIgId,
-      senderId,
-      credentials.accessToken
-    );
-
-    const blocked = await checkFollowGate({
-      account,
-      credentials,
-      senderId,
-      conversationId,
-      userDetails,
-    });
+    // ---------- 3. User profile + FOLLOW GATE ----------
+    const userDetails = await refreshLeadProfile(botIgId, senderId, credentials.accessToken);
+    const blocked = await checkFollowGate({ account, credentials, senderId, conversationId, userDetails });
     if (blocked) return;
 
-    // ---------- 5. Reply decide (Rules / AI / Hybrid) ----------
-    
+    // ---------- 4. Reply decide (Rules / AI / Hybrid) ----------
     const botMode = account.settings?.botMode || "hybrid";
     const latestText = getLatestIncomingText(history);
 
-        let reply = null;
+    let reply = null;
     let replySource = "rule";
     let aiMeta = undefined;
     let matchedRule = null;
@@ -387,13 +369,12 @@ async function processReply(botIgId, senderId, conversationId) {
     if (!reply) {
       if (botMode === "rules") {
         const noMatchReply = account.settings?.noMatchReply?.trim();
-        if (!noMatchReply) return; // chupchap exit
+        if (!noMatchReply) return; 
         reply = noMatchReply;
         replySource = "fallback";
       } else {
         const customFallback = (account.settings?.fallbackMessage || "").trim();
 
-        // AI reply banne wala hai -> ab typing_on bhejo
         try {
           await sendTypingIndicator(credentials, senderId, "typing_on");
           typingOn = true;
@@ -409,20 +390,14 @@ async function processReply(botIgId, senderId, conversationId) {
         const aiProviders = (account.aiProviders || [])
           .filter((p) => p.isActive !== false && p.apiKey)
           .map((p) => {
-            try {
-              return { ...p, apiKey: decrypt(p.apiKey) };
-            } catch (err) {
-              console.error("Provider API key decrypt error:", err.message);
-              return null;
-            }
+            try { return { ...p, apiKey: decrypt(p.apiKey) }; } 
+            catch (err) { console.error("Provider API key decrypt error:", err.message); return null; }
           })
           .filter(Boolean);
 
         const handleAiFallback = async () => {
           if (!customFallback || !canSendFallback(account.botIgId, senderId)) {
-            if (typingOn) {
-              await sendTypingIndicator(credentials, senderId, "typing_off").catch(() => {});
-            }
+            if (typingOn) await sendTypingIndicator(credentials, senderId, "typing_off").catch(() => {});
             return false;
           }
           reply = customFallback;
@@ -437,34 +412,26 @@ async function processReply(botIgId, senderId, conversationId) {
             history,
             aiProviders,
             fallbackMessage: customFallback,
+            naturalBubbles: Boolean(account.settings?.naturalBubbles)
           });
 
           if (aiResult.isFallback) {
-  const ok = await handleAiFallback();
-  if (!ok) return;
-} else {
-  reply = aiResult.text;
-  replySource = "ai";
-  
- 
-  aiMeta = {
-    
-    provider: aiResult.modelUsed ? aiResult.modelUsed.split(" ")[0] : null,
-    
-    model: aiResult.modelUsed,
-    promptTokens: aiResult.usage?.promptTokens || 0,
-    completionTokens: aiResult.usage?.completionTokens || 0,
-    totalTokens: aiResult.usage?.totalTokens || 0,
-    
-    
-    isFallback: aiResult.isFallback,
-    
-    
-    totalLatencyMs: aiResult.attempts?.reduce((sum, a) => sum + (a.latencyMs || 0), 0) || 0,
-    
-    attempts: aiResult.attempts || [],
-  };
-}
+            const ok = await handleAiFallback();
+            if (!ok) return;
+          } else {
+            reply = aiResult.text;
+            replySource = "ai";
+            aiMeta = {
+              provider: aiResult.modelUsed ? aiResult.modelUsed.split(" ")[0] : null,
+              model: aiResult.modelUsed,
+              promptTokens: aiResult.usage?.promptTokens || 0,
+              completionTokens: aiResult.usage?.completionTokens || 0,
+              totalTokens: aiResult.usage?.totalTokens || 0,
+              isFallback: aiResult.isFallback,
+              totalLatencyMs: aiResult.attempts?.reduce((sum, a) => sum + (a.latencyMs || 0), 0) || 0,
+              attempts: aiResult.attempts || [],
+            };
+          }
         } catch (error) {
           console.error("AI reply error:", error);
           const ok = await handleAiFallback();
@@ -473,8 +440,23 @@ async function processReply(botIgId, senderId, conversationId) {
       }
     }
 
+    // ------------------------------------------
+    // 5. Bubble Splitting Logic
+    const useBubbles = replySource === "ai" && account.settings?.naturalBubbles && !matchedRule?.buttons?.length;
+    const rawParts = useBubbles
+      ? reply.split("|||").map((part) => part.trim()).filter(Boolean).slice(0, 3)
+      : [reply];
 
-       // ---------- 6. Outgoing message DB mein save (pending) ----------
+    const bubbles = rawParts.length > 1 && reply.replaceAll("|||", "").trim().length < 60
+      ? [rawParts.join(" ")]
+      : rawParts;
+
+    if (typeof reply !== "string" || !reply.trim()) {
+      console.error("Empty reply. Skipping message creation.");
+      return;
+    }
+
+    // ---------- 6. SINGLE DB Save (Source of Truth) ----------
     let outgoingMessage;
     try {
       outgoingMessage = await Message.create({
@@ -482,7 +464,7 @@ async function processReply(botIgId, senderId, conversationId) {
         conversationId,
         senderId: botIgId,
         recipientId: senderId,
-        text: reply,
+        text: reply, // Poora original text save ho raha hai
         direction: "outgoing",
         status: "pending",
         messageType: "text",
@@ -496,48 +478,62 @@ async function processReply(botIgId, senderId, conversationId) {
       return;
     }
 
-      // ---------- 7. Instagram par reply bhejo ----------
-    let upcomingData;
-    try {
-      upcomingData = matchedRule?.buttons?.length
-        ? await sendInstagramButtons(credentials, senderId, reply, matchedRule.buttons)
-        : await sendInstagramMessage(credentials, senderId, reply);
-    } catch (error) {
-      const finalStatus = error.deliveryStatus || "unknown";
-      const updated = await retryDatabaseUpdate(() =>
-        Message.findByIdAndUpdate(
-          outgoingMessage._id,
-          { $set: { status: finalStatus } },
-          { runValidators: true }
-        )
-      );
-      if (!updated) {
-        console.error("Could not update outgoing message status after retries.");
+    // ---------- 7. Loop to Send Bubbles to Instagram ----------
+    let sentCount = 0;
+    for (let i = 0; i < bubbles.length; i++) {
+      const bubbleText = bubbles[i];
+  
+      // Step A: Typing ON
+      try {
+        await sendTypingIndicator(credentials, senderId, "typing_on");
+        typingOn = true;
+      } catch (error) {
+        console.error("Typing ON Error:", error.message);
       }
-      console.error("Instagram sending error:", error.message);
-      return;
+
+      // Step B: Realistic Delay
+      const jitter = Math.floor(Math.random() * 400);
+      const baseDelay = Math.min(2500, Math.max(800, bubbleText.length * 15 + jitter));
+      const finalDelay = i === 0 ? baseDelay : baseDelay + 1200; // Extra "thinking" time for subsequent bubbles
+      await sleep(finalDelay);
+
+      // Step C: Send to Instagram 
+      // (Note: rememberBotMid already called inside instagramRequest wrapper, so no need to call it here!)
+      let upcomingData;
+      try {
+        upcomingData = (i === 0 && matchedRule?.buttons?.length)
+          ? await sendInstagramButtons(credentials, senderId, bubbleText, matchedRule.buttons)
+          : await sendInstagramMessage(credentials, senderId, bubbleText);
+        
+        sentCount++;
+
+      } catch (error) {
+        // Step D: Handle Send Failure
+        const finalStatus = error.deliveryStatus === "unknown" ? "unknown" : (sentCount > 0 ? "partial" : "failed");
+        
+        await retryDatabaseUpdate(() =>
+          Message.findByIdAndUpdate(outgoingMessage._id, { $set: { status: finalStatus } }, { runValidators: true })
+        ).catch(err => console.error("DB update failed:", err));
+        
+        console.error("Instagram sending error:", error.message);
+        return; // Exit early, don't send remaining bubbles
+      }
+
+      // Small gap between consecutive bubbles to avoid spam triggers
+      if (i < bubbles.length - 1) {
+        await sleep(500);
+      }
     }
 
-    // ---------- 8. Status update ----------
-    const updateData = { status: "sent" };
-    if (upcomingData.message_id) updateData.messageId = upcomingData.message_id;
+    // ---------- 8. Final Success Update ----------
+    await retryDatabaseUpdate(() =>
+      Message.findByIdAndUpdate(outgoingMessage._id, { $set: { status: "sent" } }, { runValidators: true })
+    ).catch(err => console.error("MongoDB final update failed:", err));
 
-    const updated = await retryDatabaseUpdate(() =>
-      Message.findByIdAndUpdate(
-        outgoingMessage._id,
-        { $set: updateData },
-        { runValidators: true }
-      )
-    );
-
-    if (!updated) {
-      console.error(
-        "Instagram message sent, but MongoDB update failed after retries."
-      );
-    }
   } catch (error) {
     console.error("Message Service Error:", error);
   } finally {
+    // Cleanup: Ensure typing indicator is turned off if something broke
     if (typingOn && credentials) {
       try {
         await sendTypingIndicator(credentials, senderId, "typing_off");
@@ -649,21 +645,18 @@ const leadState = await User.findOne({ botIgId, instagramId: senderId })
  * - Bot ke apne replies already DB mein hain -> dedupe se skip
  * - Owner ke manual replies (Instagram app se) naye mid ke saath aate hain -> save
  */
-export async function handleEchoMessage(
-  botIgId,
-  userId,
-  message,
-  messageId,
-  messageTimeStamp
-) {
-  // 1. Account ke saath settings bhi fetch kar lein (ek hi DB query me kaam ho jayega)
+export async function handleEchoMessage(botIgId, userId, message, messageId, messageTimeStamp) {
+  // 1. Bot ka apna reply hai (Webhook echo) -> Ignore karein
+  if (isBotMid(messageId)) {
+    console.log("[Echo] Bot message already saved, skipping.");
+    return;
+  }
+
+  // 2. Sirf Owner ka Manual Reply hi aage process hoga
   const account = await Account.findOne({ botIgId })
     .select("_id settings.autoPauseOnOwnerReply settings.autoPauseHours")
     .lean();
   if (!account) return;
-
-  // 2. Check karein ki ye bot ka message tha ya manual
-  const sentByBot = isBotMid(messageId);
 
   const text = message?.text || "";
   const attachmentType = message?.attachments?.[0]?.type;
@@ -674,53 +667,42 @@ export async function handleEchoMessage(
   const conversationId = generateConversationId(userId, botIgId);
   const messageDate = new Date(messageTimeStamp || Date.now());
 
-  // Safety net: agar echo ka mid aur send-API ka message_id alag format nikle,
-  // tab bhi apne bot ka reply do baar save na ho
-  if (text) {
-    const recent = await Message.findOne({
-      conversationId,
-      direction: "outgoing",
-      text,
-      timestamp: { $gte: new Date(messageDate.getTime() - 60 * 1000) },
-    })
-      .select("_id")
-      .lean();
-    if (recent) return;
-  }
-
   try {
     await Message.create({
       botIgId,
       conversationId,
-      senderId: botIgId,
-      recipientId: userId,
+      senderId: botIgId,      // Owner/Bot bhej raha hai
+      recipientId: userId,    // User ko ja raha hai
       messageId,
       text,
       direction: "outgoing",
       messageType: attachmentType || "text",
       status: "sent",
-      replySource: sentByBot ? "system" : "manual", // Agar galti se yahan aaye toh sahi source save hoga
+      replySource: "manual",
       timestamp: messageDate,
     });
   } catch (error) {
-    if (error.code === 11000) return; // bot ka apna reply, pehle se recorded
+    if (error.code === 11000) return; // Duplicate messageId ignore
     console.error("Echo message store error:", error.message);
     return;
   }
 
-  // 3. Lead update + Auto-Pause (Sirf tab jab reply Bot ne NAHI, Owner ne manual bheja ho)
+  // 3. Lead update + Auto-Pause Logic
   const userUpdate = { lastMessageAt: messageDate };
 
- if (!sentByBot && account.settings?.autoPauseOnOwnerReply !== false) {
-  const existingUser = await User.findOne({ botIgId, instagramId: userId })
-    .select("botEnabled")
-    .lean();
+  if (account.settings?.autoPauseOnOwnerReply !== false) {
+    const existingUser = await User.findOne({ botIgId, instagramId: userId })
+      .select("botEnabled")
+      .lean();
 
-  if (existingUser?.botEnabled !== false) {
-    const hours = account.settings?.autoPauseHours || 1;
-    userUpdate.pausedUntil = new Date(Date.now() + hours * 60 * 60 * 1000);
+    // Agar user explicitly "false" (permanently disabled) nahi hai, toh pause karo
+    if (existingUser?.botEnabled !== false) {
+      const hours = account.settings?.autoPauseHours || 1;
+      // Note: Ye existing pausedUntil ko overwrite karke "abhi se +X hours" kar dega, 
+      // jo ki owner takeover ke liye standard aur desired behavior hai.
+      userUpdate.pausedUntil = new Date(Date.now() + hours * 60 * 60 * 1000);
+    }
   }
-}
 
   try {
     await User.findOneAndUpdate(
@@ -734,5 +716,6 @@ export async function handleEchoMessage(
   } catch (error) {
     console.error("Echo lead update error:", error.message);
   }
-  console.log(sentByBot ? "[Echo] Bot reply synced" : "[Echo] Manual reply recorded & auto-pause checked");
+
+  console.log("[Echo] Manual reply recorded & auto-pause checked successfully");
 }

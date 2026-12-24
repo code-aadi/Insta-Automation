@@ -29,7 +29,10 @@ export default function DashboardPage() {
   const [fallbackMessage, setFallbackMessage] = useState("");
 const [storyMentionReply, setStoryMentionReply] = useState("");
 const [mediaReply, setMediaReply] = useState("");
-console.log(account.settings)
+const [naturalBubbles, setNaturalBubbles] = useState(false)
+useEffect(()=>{
+  console.log(naturalBubbles)
+},[naturalBubbles])
   useEffect(() => {
     if (!account?.settings) return;
     setReplyDelaySeconds(account.settings.replyDelaySeconds ?? 3);
@@ -45,6 +48,7 @@ console.log(account.settings)
     setFallbackMessage(account.settings.fallbackMessage || "");
     setAutoPauseHours(account.settings.autoPauseHours || 1) 
     setAutoPauseOnOwnerReply(account.settings.autoPauseOnOwnerReply ?? true)
+setNaturalBubbles(account.settings.naturalBubbles || false)
   }, [account]);
 
   const activeRulesCount = account?.keywordRules?.filter((r) => r.isActive !== false).length || 0;
@@ -78,7 +82,7 @@ console.log(account.settings)
     try {
       await updateSettings({
         isDmEnable, botMode, requireFollow, followMessage, followButtons,
-        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds, autoPauseHours, autoPauseOnOwnerReply
+        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds, autoPauseHours, autoPauseOnOwnerReply, naturalBubbles
       });
     } finally { setSaving(false); }
   };
@@ -258,6 +262,17 @@ console.log(account.settings)
                 </span>
 </div>
 )}
+ <div className="toggle-setting-row">
+            <div>
+              <div className="field-label">Natural Message Splitting</div>
+              <div className="field-hint">Breaks AI responses into 2–3 human-like message bubbles. Keyword rule replies remain unaffected.</div>
+            </div>
+            <button type="button" role="switch" aria-checked={naturalBubbles}
+              className={`switch-btn ${naturalBubbles ? "is-on" : ""}`}
+              onClick={() => setNaturalBubbles((p) => !p)}>
+              <span className="switch-thumb" />
+            </button>
+          </div>
 
           {requireFollow && (
             <>

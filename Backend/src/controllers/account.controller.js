@@ -141,7 +141,8 @@ export const updateSettings = async (req, res) => {
       followReminderCooldownHours,
       followButtons,
       autoPauseHours, 
-      autoPauseOnOwnerReply
+      autoPauseOnOwnerReply,
+      naturalBubbles
     } = req.body;
 
     const updates = {};
@@ -160,7 +161,9 @@ export const updateSettings = async (req, res) => {
 if (autoPauseOnOwnerReply !== undefined) {
   updates["settings.autoPauseOnOwnerReply"] = Boolean(autoPauseOnOwnerReply);
 }
-
+if(naturalBubbles !== undefined){
+  updates["settings.naturalBubbles"] = Boolean(naturalBubbles)
+}
 
 if (autoPauseHours !== undefined) {
   const hours = Number(autoPauseHours);

@@ -30,9 +30,7 @@ export default function DashboardPage() {
 const [storyMentionReply, setStoryMentionReply] = useState("");
 const [mediaReply, setMediaReply] = useState("");
 const [naturalBubbles, setNaturalBubbles] = useState(false)
-useEffect(()=>{
-  console.log(naturalBubbles)
-},[naturalBubbles])
+
   useEffect(() => {
     if (!account?.settings) return;
     setReplyDelaySeconds(account.settings.replyDelaySeconds ?? 3);

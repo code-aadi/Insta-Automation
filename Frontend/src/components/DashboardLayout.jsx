@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Activity, Bot, Images, Inbox, LayoutDashboard, LogOut, Menu,
+  Sparkles, Activity, Bot, Images, Inbox, LayoutDashboard, LogOut, Menu,
   MessageSquare, Moon, Sun, Workflow, Zap,
 } from "lucide-react";
 import { useApp } from "../context/AppContext.jsx";
@@ -25,6 +25,7 @@ export default function DashboardLayout({ title = "Workspace", children }) {
         { to: "/dashboard", icon: LayoutDashboard, label: "DM Overview" },
         { to: "/automations", icon: Workflow, label: "Keyword Rules", count: activeRulesCount },
         { to: "/inbox", icon: Inbox, label: "Live Inbox" },
+        { to: "/ice-breakers", icon: Sparkles, label: "Ice Breakers" },
       ],
     },
     {

@@ -47,6 +47,37 @@ const aiProviderSchema = new mongoose.Schema({
   },
 });
 
+const iceBreakerSchema = new mongoose.Schema({
+  question: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 80, // Meta API hard limit
+  },
+  payload: {
+    type: String,
+    required: true,
+    trim: true, // e.g., "IB_PRICING_01"
+  },
+  autoReply: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  buttons: {
+    type: [messageButtonSchema], // Aapka existing schema
+    default: [],
+  },
+  isActive: {
+    type: Boolean,
+    default: true,
+  },
+  synced: {
+    type: Boolean,
+    default: false,
+  },
+});
+
 const accountSchema = new mongoose.Schema(
   {
     botIgId: {
@@ -59,7 +90,10 @@ const accountSchema = new mongoose.Schema(
       trim: true,
     },
 
-   
+   avatarUrl : {
+    type : String,
+    default : ""
+   },
     accessToken: {
       type: String,
       required: true,
@@ -73,7 +107,10 @@ const accountSchema = new mongoose.Schema(
       default: [],
     },
 
-    
+iceBreakers : {
+  type : [iceBreakerSchema],
+  default : []
+},   
     businessInfo: {
   name: {
     type: String,

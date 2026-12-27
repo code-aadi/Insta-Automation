@@ -5,6 +5,7 @@ import webhookRoutes from "./routes/webhook.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import accountRoutes from "./routes/account.routes.js";
 import commentRoutes from "./routes/comment.routes.js";
+import iceBreakerRoutes from "./routes/iceBreakerRoutes.js";
 const app = express();
 
 // Frontend requests allow karne ke liye CORS
@@ -32,6 +33,6 @@ app.get("/health", (req, res) => {
 app.use("/api/comments", commentRoutes);
 app.use("/webhook", webhookRoutes);
 app.use("/auth", authRoutes);
+app.use('/api/account/ice-breakers', iceBreakerRoutes);
 app.use("/api/account", accountRoutes);
-
 export default app;

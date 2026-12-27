@@ -371,6 +371,135 @@ const reorderAiProviders = async (providerIds) => {
     return apiFetch(`/api/account/leads/${instagramId}/messages`);
   }, []);
 
+  //-----------------ice breaker----------------------------
+
+
+// ---------- STATE ----------
+const [iceBreakers, setIceBreakers] = useState([]);
+const [ibLoading, setIbLoading] = useState(false);
+const [ibSyncing, setIbSyncing] = useState(false);
+const [ibMessage, setIbMessage] = useState(null); // { type, text }
+
+// ---------- LOAD (GET) ----------
+const loadIceBreakers = useCallback(async () => {
+  setIbLoading(true);
+  try {
+    const res = await apiFetch("/api/account/ice-breakers");
+    setIceBreakers(res.data || []);
+  } catch (e) {
+    console.error("IceBreakers load error:", e.message);
+  } finally {
+    setIbLoading(false);
+  }
+}, []);
+
+// ---------- PERSIST (draft mode — Meta push NAHI) ----------
+const persistIceBreakers = useCallback(async (list) => {
+  try {
+    const res = await apiFetch("/api/account/ice-breakers", {
+      method: "POST",
+      body: {
+        iceBreakers: list,
+        syncToMeta: false, // sirf DB
+      },
+    });
+    setIceBreakers(res.data || list);
+    return true;
+  } catch (e) {
+    setIbMessage({ type: "error", text: e.message || "Save failed. Try again." });
+    setTimeout(() => setIbMessage(null), 3000);
+    return false;
+  }
+}, []);
+
+// ---------- ADD ----------
+const addIceBreaker = useCallback(
+  async ({ question, autoReply, buttons = [] }) => { 
+    if (iceBreakers.length >= 4) return false;
+    
+    const uniquePayload = `IB_${Date.now().toString(36).toUpperCase()}_${Math.random()
+      .toString(36).slice(2, 5).toUpperCase()}`;
+      
+    const newIb = {
+      question,
+      autoReply,
+      payload: uniquePayload,
+      buttons: buttons, 
+      isActive: true,
+      synced: false,
+    };
+    return persistIceBreakers([...iceBreakers, newIb]);
+  },
+  [iceBreakers, persistIceBreakers]
+);
+
+// ---------- DELETE ----------
+const deleteIceBreaker = useCallback(
+  async (targetIdx) => {
+    const newList = iceBreakers.filter((_, index) => index !== targetIdx)
+    const success = await persistIceBreakers(newList)
+    if(!success) return
+    
+    if (newList.length === 0) {
+      try {
+        const deleteRes = await apiFetch("/api/account/ice-breakers/sync", {
+          method : "POST"
+        }); // Meta se delete karega
+        console.log("response",deleteRes)
+        setIceBreakers([]);
+        setIbMessage({ type: "success", text: "✅ All Ice Breakers deleted from Instagram!" });
+        setTimeout(() => setIbMessage(null), 3500);
+        return;
+      } catch (e) {
+        console.error("Auto-sync delete error:", e);
+      }
+    }
+persistIceBreakers(newList)
+  },
+    
+  [iceBreakers, persistIceBreakers]
+);
+
+
+// ---------- MOVE UP/DOWN ----------
+const moveIceBreaker = useCallback(
+  async (idx, dir) => {
+    const target = dir === "up" ? idx - 1 : idx + 1;
+    if (idx < 0 || target < 0 || target >= iceBreakers.length) return;
+    const next = [...iceBreakers];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    await persistIceBreakers(next);
+  },
+  [iceBreakers, persistIceBreakers]
+);
+
+
+// ---------- SYNC (DB → Meta, asli publish) ----------
+const syncIceBreakersToInstagram = useCallback(async () => {
+  setIbSyncing(true);
+  setIbMessage(null);
+  try {
+    const res = await apiFetch("/api/account/ice-breakers/sync", {
+      method: "POST",
+    });
+    setIceBreakers(res.data || []);
+    setIbMessage({ type: "success", text: "✅ Live on Instagram!" });
+  } catch (e) {
+    setIbMessage({
+      type: "error",
+      text: e.message || "Meta sync failed.",
+    });
+  } finally {
+    setIbSyncing(false);
+    setTimeout(() => setIbMessage(null), 3500);
+  }
+}, []);
+
+// ---------- AUTO-FETCH on account load ----------
+useEffect(() => {
+  if (account?.botIgId) loadIceBreakers();
+}, [account?.botIgId, loadIceBreakers]);
+
   return (
     <AppContext.Provider
       value={{
@@ -416,6 +545,9 @@ const reorderAiProviders = async (providerIds) => {
         restoreCommentRule,
         reorderCommentRules,
         bulkCommentRules,
+        iceBreakers, ibLoading, ibSyncing, ibMessage,
+addIceBreaker, deleteIceBreaker, moveIceBreaker,
+syncIceBreakersToInstagram, loadIceBreakers,
       }}
     >
       {children}

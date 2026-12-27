@@ -719,3 +719,50 @@ export async function handleEchoMessage(botIgId, userId, message, messageId, mes
 
   console.log("[Echo] Manual reply recorded & auto-pause checked successfully");
 }
+
+
+export async function handleIceBreakerPostback(botIgId, senderId, payload) {
+  console.log(`[IceBreaker] Postback received: ${payload} from ${senderId}`);
+
+  // 1. Account fetch karo (sirf accessToken aur iceBreakers chahiye)
+  const account = await Account.findOne({ botIgId })
+    .select("+accessToken iceBreakers")
+    .lean();
+
+  if (!account || !account.iceBreakers?.length) return;
+
+  // 2. Exact Ice Breaker dhundo jo is payload se match karta ho aur Active ho
+  const matchedIB = account.iceBreakers.find(
+    (ib) => ib.payload === payload && ib.isActive !== false
+  );
+
+  if (!matchedIB) {
+    console.warn(`[IceBreaker] Payload matched prefix but not found in DB: ${payload}`);
+    return;
+  }
+
+  // 3. Token Decrypt karo
+  let accessToken;
+  try {
+    accessToken = decrypt(account.accessToken);
+  } catch (error) {
+    console.error("[IceBreaker] Token decrypt error:", error.message);
+    return;
+  }
+
+  const credentials = { botIgId, accessToken };
+
+  // 4. Reply Bhejo (Text + Buttons agar hain to)
+  try {
+    if (matchedIB.buttons && matchedIB.buttons.length > 0) {
+      // Agar user ne buttons set kiye hain
+      await sendInstagramButtons(credentials, senderId, matchedIB.autoReply, matchedIB.buttons);
+    } else {
+      // Sirf Text reply
+      await sendInstagramMessage(credentials, senderId, matchedIB.autoReply);
+    }
+    console.log(`[IceBreaker] Successfully sent reply for: ${matchedIB.question}`);
+  } catch (error) {
+    console.error("[IceBreaker] Error sending reply:", error.message);
+  }
+}

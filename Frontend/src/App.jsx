@@ -10,6 +10,7 @@ import LandingPage from "./pages/LandingPage.jsx";
 import CommentsPage from "./pages/CommentsPage.jsx";
 import CommentMediaPage from "./pages/CommentMediaPage.jsx";
 import CommentActivityPage from "./pages/CommentActivityPage.jsx";
+import IceBreakersPage from "./pages/IceBreakersPage.jsx";
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, authLoading } = useApp();
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/comments" element={<ProtectedRoute><CommentsPage /></ProtectedRoute>} />
           <Route path="/comments/media" element={<ProtectedRoute><CommentMediaPage /></ProtectedRoute>} />
           <Route path="/comments/activity" element={<ProtectedRoute><CommentActivityPage /></ProtectedRoute>} />
+          <Route path="/ice-breakers" element={<ProtectedRoute><IceBreakersPage /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <ToastContainer />

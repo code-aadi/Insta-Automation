@@ -87,7 +87,7 @@ async function getOwnInstagramProfile(accessToken) {
   const url = new URL(
     `https://graph.instagram.com/${config.apiVersion}/me`
   );
-  url.searchParams.set("fields", "id,user_id,username,name");
+  url.searchParams.set("fields", "id,user_id,username,name,profile_picture_url");
 
   const response = await fetch(url, {
     headers: {
@@ -108,6 +108,7 @@ async function getOwnInstagramProfile(accessToken) {
     botIgId: String(profile.user_id || profile.id),
     username: profile.username || "",
     name: profile.name || profile.username || "My Business",
+    avatarUrl: profile.profile_picture_url || "",
   };
 }
 
@@ -155,6 +156,7 @@ export async function handleInstagramCallback(code) {
     {
       $set: {
         username: profile.username,
+         avatarUrl: profile.avatarUrl,
         accessToken: encrypt(longToken),
         tokenExpiresAt,
       },

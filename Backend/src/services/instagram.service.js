@@ -156,3 +156,65 @@ export async function sendCommentReply(credentials, commentId, message) {
 
   return data;
 }
+
+
+
+// ✅ graph.instagram.com use karo (tumhare working code ke saath consistent)
+const META_API_URL = `https://graph.instagram.com/${config.apiVersion}/me/messenger_profile`;
+
+export async function syncIceBreakersToMeta(accessToken, iceBreakersArray) {
+  const callToActions = iceBreakersArray
+    .filter((ib) => ib.isActive !== false)
+    .map((ib) => ({
+      question: ib.question,
+      payload: ib.payload,
+    }));
+
+  const payload = {
+    ice_breakers: [
+      {
+        locale: "default",
+        call_to_actions: callToActions,
+      },
+    ],
+  };
+
+  // ✅ Token ko trim karo taaki koi hidden space/newline na rahe
+  const cleanToken = accessToken.trim();
+
+  const response = await fetch(`${META_API_URL}?platform=instagram`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cleanToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || "Meta API Ice Breaker sync failed");
+  }
+  return data;
+}
+
+export async function deleteIceBreakersFromMeta(accessToken) {
+  const cleanToken = accessToken.trim();
+
+  const response = await fetch(`${META_API_URL}?platform=instagram`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${cleanToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ fields: ["ice_breakers"] }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || "Meta API Ice Breaker delete failed");
+  }
+  return data;
+}

@@ -3,6 +3,7 @@ import {
   handleIncomingMessage,
   handleMediaMessage,
   handleEchoMessage,
+  handleIceBreakerPostback,
 } from "../services/message.service.js";
 import { handleCommentEvent,
   handleCommentPostback,
@@ -49,7 +50,13 @@ export const receiveWebhook = async (req, res) => {
           handleCommentPostback(botIgId, senderId, payload).catch((e) =>
             console.error("Comment Postback Error:", e)
           );
-        } else {
+        }
+        else if (payload.startsWith("IB_")) {
+          handleIceBreakerPostback(botIgId, senderId, payload).catch((e) =>
+            console.error("Ice Breaker Postback Error:", e)
+          );
+        } 
+        else {
           handleIncomingMessage(botIgId, senderId, payload, `pb_${senderId}_${timeStamp}`, timeStamp)
             .catch((e) => console.error("Postback Error:", e));
         }

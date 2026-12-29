@@ -46,3 +46,25 @@ const runTask = async (senderId, task) => {
     }
   }
 };
+
+
+
+const seenTimers = new Map();
+
+
+export const scheduleSeen = (key, task, delaySeconds) => {
+  if (seenTimers.has(key)) {
+    clearTimeout(seenTimers.get(key));
+  }
+
+  const timer = setTimeout(async () => {
+    seenTimers.delete(key);
+    try {
+      await task();
+    } catch (error) {
+      console.error("[Seen] Error:", error.message);
+    }
+  }, delaySeconds * 1000);
+
+  seenTimers.set(key, timer);
+};

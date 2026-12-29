@@ -218,3 +218,33 @@ export async function deleteIceBreakersFromMeta(accessToken) {
   }
   return data;
 }
+
+
+
+export async function markAsSeen(credentials, recipientId) {
+  const apiUrl = `https://graph.instagram.com/${config.apiVersion}/${credentials.botIgId}/messages`;
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${credentials.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        recipient: { id: recipientId },
+        sender_action: "mark_seen",
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      const data = await response.json();
+      console.warn("[Seen] API warning:", data.error?.message || response.status);
+    }
+    return response.ok;
+  } catch (error) {
+    console.error("[Seen] Network error:", error.message);
+    return false;
+  }
+}

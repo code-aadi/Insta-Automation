@@ -142,7 +142,9 @@ export const updateSettings = async (req, res) => {
       followButtons,
       autoPauseHours, 
       autoPauseOnOwnerReply,
-      naturalBubbles
+      naturalBubbles,
+      markAsSeen,
+      naturalDelay
     } = req.body;
 
     const updates = {};
@@ -191,6 +193,8 @@ if (followReminderCooldownHours !== undefined) {
   updates["settings.followReminderCooldownHours"] = parsed;
 }
 
+ if (markAsSeen !== undefined) updates["settings.markAsSeen"] = Boolean(markAsSeen);
+ if (naturalDelay !== undefined) updates["settings.naturalDelay"] = Boolean(naturalDelay);
 
     if (isDmEnable !== undefined) updates["settings.isDmEnable"] = Boolean(isDmEnable);
     if (botMode !== undefined) updates["settings.botMode"] = botMode;

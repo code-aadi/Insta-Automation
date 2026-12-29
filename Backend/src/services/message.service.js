@@ -3,6 +3,7 @@ import {
   sendInstagramButtons,
   sendTypingIndicator,
   getInstagramProfile,
+  markAsSeen,
 } from "./instagram.service.js";
 import { User } from "../models/user.model.js";
 import { Message } from "../models/message.model.js";
@@ -11,11 +12,12 @@ import { retryDatabaseUpdate } from "../helper/retry.js";
 import { getConversationHistory } from "./conversation.service.js";
 import { getReply } from "./ai.service.js";
 import { generateConversationId } from "../helper/conversationId.js";
-import { scheduleReply } from "../helper/scheduleReply.js";
+import { scheduleReply, scheduleSeen } from "../helper/scheduleReply.js";
 import { checkRateLimit } from "../helper/checkRateLimit.js";
 import { decrypt } from "../helper/crypto.js";
 import { matchKeywordRule } from "../helper/matchKeywordRule.js";
 import { isBotMid } from "../helper/manualReplyMemory.js";
+import { sanitizeEmojiSpam } from "../helper/textSanitizer.js";
 
 const fallbackCooldown = new Map(); 
 const FALLBACK_COOLDOWN_MS = 60 * 60 * 1000; 
@@ -52,7 +54,7 @@ export async function handleIncomingMessage(
   messageTimeStamp
 ) {
   const account = await Account.findOne({ botIgId })
-    .select("+accessToken settings.isDmEnable settings.replyDelaySeconds")
+    .select("+accessToken settings.isDmEnable settings.replyDelaySeconds settings.markAsSeen settings.naturalDelay")
     .lean();
 
   if (!account) return;
@@ -110,12 +112,39 @@ if (account.settings.isDmEnable === false) {
     return;
   }
 
-  // 5. Debounce + reply queue
-  const delaySeconds = account.settings?.replyDelaySeconds ?? 3;
+    const baseDelay = account.settings?.replyDelaySeconds ?? 3;
+  let finalDelaySeconds = baseDelay;
+
+  // Agar naturalDelay ON hai, to incomingMessage ki length se reading time jodein
+  if (account.settings?.naturalDelay && incomingMessage) {
+    const jitter = Math.random() * 0.8;
+    const readingExtraSec = Math.min(12, Math.max(2, Math.ceil(incomingMessage.length / 20))) + jitter;
+    finalDelaySeconds = baseDelay + readingExtraSec;
+  }
+
+  // Seen schedule karein (debounced)
+  if (account.settings?.markAsSeen !== false && accessToken) {
+  let seenDelaySec;
+
+  if (account.settings?.naturalDelay) {
+    const seenJitter = (Math.random() - 0.5) * 1;
+    seenDelaySec = Math.max(1, baseDelay + seenJitter);
+  } else {
+    seenDelaySec = Math.max(1, finalDelaySeconds - 2);
+  }
+
+  scheduleSeen(
+    key,
+    () => markAsSeen({ botIgId, accessToken }, senderId),
+    seenDelaySec
+  );
+}
+
+
   scheduleReply(
     key,
     () => processReply(botIgId, senderId, conversationId),
-    delaySeconds
+    finalDelaySeconds
   );
 }
 
@@ -312,13 +341,11 @@ async function checkFollowGate({
 async function processReply(botIgId, senderId, conversationId) {
   let credentials;
   let typingOn = false;
-
   try {
     // ---------- 1. Client config fetch ----------
     const account = await Account.findOne({ botIgId })
       .select("+accessToken +aiProviders.apiKey")
       .lean();
-
     if (!account || !account.settings?.isDmEnable) return;
     
     const leadState = await User.findOne({ botIgId, instagramId: senderId })
@@ -414,12 +441,11 @@ async function processReply(botIgId, senderId, conversationId) {
             fallbackMessage: customFallback,
             naturalBubbles: Boolean(account.settings?.naturalBubbles)
           });
-
           if (aiResult.isFallback) {
             const ok = await handleAiFallback();
             if (!ok) return;
           } else {
-            reply = aiResult.text;
+            reply = sanitizeEmojiSpam(aiResult.text);
             replySource = "ai";
             aiMeta = {
               provider: aiResult.modelUsed ? aiResult.modelUsed.split(" ")[0] : null,

@@ -30,7 +30,8 @@ export default function DashboardPage() {
 const [storyMentionReply, setStoryMentionReply] = useState("");
 const [mediaReply, setMediaReply] = useState("");
 const [naturalBubbles, setNaturalBubbles] = useState(false)
-
+const [markAsSeen, setMarkAsSeen] = useState(false)
+const [naturalDelay, setNaturalDelay] = useState(false);
   useEffect(() => {
     if (!account?.settings) return;
     setReplyDelaySeconds(account.settings.replyDelaySeconds ?? 3);
@@ -47,6 +48,8 @@ const [naturalBubbles, setNaturalBubbles] = useState(false)
     setAutoPauseHours(account.settings.autoPauseHours || 1) 
     setAutoPauseOnOwnerReply(account.settings.autoPauseOnOwnerReply ?? true)
 setNaturalBubbles(account.settings.naturalBubbles || false)
+setMarkAsSeen(account.settings.markAsSeen || false)
+setNaturalDelay(account.settings.naturalDelay || false)
   }, [account]);
 
   const activeRulesCount = account?.keywordRules?.filter((r) => r.isActive !== false).length || 0;
@@ -80,7 +83,7 @@ setNaturalBubbles(account.settings.naturalBubbles || false)
     try {
       await updateSettings({
         isDmEnable, botMode, requireFollow, followMessage, followButtons,
-        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds, autoPauseHours, autoPauseOnOwnerReply, naturalBubbles
+        followReminderCooldownHours, noMatchReply, fallbackMessage, storyMentionReply, mediaReply, replyDelaySeconds, autoPauseHours, autoPauseOnOwnerReply, naturalBubbles, markAsSeen, naturalDelay
       });
     } finally { setSaving(false); }
   };
@@ -223,9 +226,8 @@ setNaturalBubbles(account.settings.naturalBubbles || false)
             <RangeSlider label="Message Batching Wait" value={replyDelaySeconds}
               min={1} max={15} unit="sec" onChange={setReplyDelaySeconds} />
             <span className="field-hint">
-              {replyDelaySeconds === 0
-                ? "No wait. Each message may get its own reply. 2-3 sec is recommended."
-                : `Waits ${replyDelaySeconds} sec for more messages, then sends one combined reply.`}
+              
+                {`Waits ${replyDelaySeconds} sec for more messages, ${naturalBubbles ?`then sends one reply in bubbles` : "then sends one combined reply"}.`}
               {" "}AI replies take an extra 2-4 sec on top of this.
             </span>
           </div>
@@ -260,6 +262,19 @@ setNaturalBubbles(account.settings.naturalBubbles || false)
                 </span>
 </div>
 )}
+           <div className="toggle-setting-row">
+            <div>
+              <div className="field-label">Mark Messages as Seen</div>
+              <div className="field-hint">
+                Automatically mark incoming DMs as seen before replying. Turn off if you want to manually read messages first.
+              </div>
+            </div>
+            <button type="button" role="switch" aria-checked={markAsSeen}
+              className={`switch-btn ${markAsSeen ? "is-on" : ""}`}
+              onClick={() => setMarkAsSeen((p) => !p)}>
+              <span className="switch-thumb" />
+            </button>
+          </div>
  <div className="toggle-setting-row">
             <div>
               <div className="field-label">Natural Message Splitting</div>
@@ -271,6 +286,23 @@ setNaturalBubbles(account.settings.naturalBubbles || false)
               <span className="switch-thumb" />
             </button>
           </div>
+<div className="toggle-setting-row">
+  <div>
+    <div className="field-label">Natural Reading Delay</div>
+    <div className="field-hint">
+      Adjusts reply delay based on incoming message length to simulate natural reading time.
+    </div>
+  </div>
+  <button
+    type="button"
+    role="switch"
+    aria-checked={naturalDelay}
+    className={`switch-btn ${naturalDelay ? "is-on" : ""}`}
+    onClick={() => setNaturalDelay((p) => !p)}
+  >
+    <span className="switch-thumb" />
+  </button>
+</div>
 
           {requireFollow && (
             <>

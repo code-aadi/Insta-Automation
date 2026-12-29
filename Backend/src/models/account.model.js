@@ -194,7 +194,7 @@ iceBreakers : {
       replyDelaySeconds : {
      type : Number,
      default : 3,
-     min : 0,
+     min : 1,
      max : 15
    },
    naturalBubbles: {
@@ -208,7 +208,9 @@ iceBreakers : {
      default: 24,
      min: 6,
      max: 24,
-   }
+   },
+   markAsSeen: { type: Boolean, default: false },
+   naturalDelay : {type : Boolean, default : false}
     },
   },
   {
